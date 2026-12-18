@@ -18,7 +18,9 @@ Catch        I    43      K    51
 Hold U or J to play alternating strokes. Release to let the grains settle.
 Roll rate divides a beat at the host tempo, or 120 BPM in this app.
 Space or MIDI 35 clears both hands and the room. Drag the piano to scroll.
-Drag the knobs vertically. A right-click resets a control.
+Drag the knobs vertically or click a number to type. Enter applies it.
+Escape cancels. A right-click resets a knob. Click the vertical switch
+between Travel and Variation to restore the depth (up) or bypass it (down).
 
 In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. Use CC121
 to return to the panel values. Semilla Multi sends the dry left hand to

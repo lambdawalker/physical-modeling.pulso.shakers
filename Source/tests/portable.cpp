@@ -19,32 +19,54 @@ int main(int argc,char** argv) {
         for(auto rgb:img.data) for(int shift:{16,8,0}) file.put(char(rgb>>shift));
         assert(file.good());
     };
-    for(Canvas v:{Canvas{780,540},Canvas{1451,861},Canvas{2080,1440},Canvas{1040,720}}) {
+    for(Canvas v:{Canvas{840,600},Canvas{1451,861},Canvas{2240,1600},Canvas{1120,800}}) {
         Draw(output,p,v);
         auto& im=output.screen;
+        auto& shortcut=output.font(pm::ui::sizes[pm::ui::mono],pm::ui::mono);
+        assert(shortcut.width("I")==shortcut.width("W"));
         assert(im.w==output.pixel(Canvas::width) && im.h==output.pixel(Canvas::height));
         assert(im.w<=v.w && im.h<=v.h);
-        assert(p.surface(425,193)==Push && p.surface(604,193)==strokes+Push);
-        assert(im[output.pixel(195)][output.pixel(435)]!=im[output.pixel(195)][output.pixel(510)]);
+        assert(p.surface(235,249)==Push && p.surface(414,249)==strokes+Push);
+        assert(im[output.pixel(251)][output.pixel(245)]!=im[output.pixel(251)][output.pixel(320)]);
     }
     save("Semilla");
     click(profileBox(0)); assert(p.menu==0);
-    Draw(output,p,{1040,720}); save("Profiles");
+    Draw(output,p,{1120,800}); save("Profiles");
     click(menuItem(0)); assert(p.menu==-1 && p.values[ModelA]==0);
     for(int i=0;i<16;++i) {
         click(profileBox(0)); click(menuItem(i));
         click(profileBox(1)); click(menuItem(15-i));
-        Draw(output,p,{1040,720});
-        assert(int(p.values[ModelA])==i && p.surface(406,227)/8==0 && p.surface(634,227)/8==1);
+        Draw(output,p,{1120,800});
+        assert(int(p.values[ModelA])==i && p.surface(216,283)/8==0 && p.surface(444,283)/8==1);
     }
     for(int i=0;i<6;++i) {
-        click(kit(i)); Draw(output,p,{1040,720});
+        click(pm::ui::profileName); assert(p.menu==2);
+        click(kit(int(std::find(order,order+6,i)-order))); Draw(output,p,{1120,800});
         assert(p.values[ModelA]==kits[i].left && p.values[ModelB]==kits[i].right);
         save(kits[i].name);
     }
+    auto type=[&](Rect r,const char* value){
+        click(r);assert(p.input.active());
+        while(*value)p.type(*value++,write);
+        p.type(13,write);assert(!p.input.active());
+    };
+    type(control(PanB).value,"-27");assert(p.values[PanB]==-27);
+    type(control(Division).value,"1/16 t"); assert(p.values[Division]==3);
+    type(control(Division).value,"16"); assert(p.values[Division]==2);
+    type(control(Variation).value,"25");
+    click(variationSwitch);assert(!p.values[Variation]);
+    click(variationSwitch);assert(p.values[Variation]==25);
+    type(control(PanA).cc,"20");
+    assert(controller(p.routes,PanA)==20&&controller(p.routes,Travel)<0);
+    click(control(PanA).cc);p.type(127,write);
+    assert(controller(p.routes,Travel)==20&&controller(p.routes,PanA)<0);
+    click(strip.cell(0));
+    click(pm::ui::Piano::step(1));
+    assert(down(pm::ui::Piano::fire)==first+Pull);
+    p.up(0,0);
     click(views[1]);assert(!p.pose.motion);
     click(views[0]);assert(!p.pose.threeD);
-    Draw(output,p,{1040,720},true); save("Pads");
+    Draw(output,p,{1120,800},true); save("Pads");
     assert(down(flatPad(1))==44);
     p.up(0,0);
     for(int i=0;i<16;++i) {
@@ -58,15 +80,17 @@ int main(int argc,char** argv) {
     int released=0;
     p.blur([&](int code){assert(code==keyOff+42 || code==keyOff+50); ++released;});
     assert(released==2);
-    auto r=pianoKey(42,p.shift);
+    auto r=p.keyboard().keys[42].rect;
+    assert(click(r)==first+Double);
     down(r); assert(p.hold(Clock::now()+std::chrono::seconds(1))==42);
     assert(p.up(0,0)==keyOff+42);
     down(r); auto start=p.shift; p.move(r.x-91,r.y,write);
-    assert(p.up(r.x,r.y)==-1 && p.shift<start);
+    assert(p.hold(Clock::now()+std::chrono::seconds(1))<0);
+    assert(p.up(r.x,r.y)==-1 && p.shift>start);
     click(views[0]);
-    p.down(406,230,false,write); p.move(524,191,write);
-    assert(p.up(524,191)==-1 && p.pose.yaw!=0);
-    assert(p.wheel(520,220,.5) && p.pose.zoom>1);
+    p.down(216,286,false,write); p.move(334,247,write);
+    assert(p.up(334,247)==-1 && p.pose.yaw!=0);
+    assert(p.wheel(330,276,.5) && p.pose.zoom>1);
     click(views[4]); assert(p.pose.zoom==1 && p.pose.yaw==0);
     std::puts("Portable models, menu, keyboard, pads, focus loss, holds, orbit, zoom and four window sizes passed");
 }

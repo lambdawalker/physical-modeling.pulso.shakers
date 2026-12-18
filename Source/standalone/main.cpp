@@ -18,7 +18,7 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[count]{}, hits[2]{};
+    std::atomic<float> controls[total]{}, hits[2]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
@@ -38,6 +38,7 @@ struct Audio {
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
+        for(int i=mapStart;i<total;++i)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
@@ -75,14 +76,14 @@ int main(int argc,char** argv) {
     auto* window=SDL_CreateWindow("Semilla",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
                                   Canvas::width,Canvas::height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window) return error();
-    SDL_SetWindowMinimumSize(window,780,540);
+    SDL_SetWindowMinimumSize(window,840,600);
     Panel p;
 #ifdef SEMILLA_PORTABLE_UI
     Portable output;
 #endif
     auto write=[&](int i,float value) {
         p.feedback(i,value);
-        audio->controls[i]=p.values[i];
+        audio->controls[i]=p.get(i);
     };
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
@@ -105,6 +106,10 @@ int main(int argc,char** argv) {
                 p.dirty=true;
                 break;
             case SDL_KEYDOWN: case SDL_KEYUP:
+                if(p.input.active()&&e.type==SDL_KEYDOWN){
+                    p.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
+                    break;
+                }
                 if (!e.key.repeat && (e.type==SDL_KEYUP || !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))))
                     audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
                 break;

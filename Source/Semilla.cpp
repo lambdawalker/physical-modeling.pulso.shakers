@@ -27,6 +27,16 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=mapStart){
+            const auto& target=specs[i-mapStart];
+            char name[64],symbol[64];
+            snprintf(name,sizeof name,"%s CC",target.name);
+            snprintf(symbol,sizeof symbol,"%s_cc",target.symbol);
+            p.name=name;p.symbol=symbol;
+            p.hints=kParameterIsInteger|kParameterIsHidden|kParameterIsAutomatable;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=120;
+            return;
+        }
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
         p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;

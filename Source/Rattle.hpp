@@ -2,6 +2,7 @@
 #pragma once
 #include "Controls.hpp"
 #include <pm/dsp/resonators.hpp>
+#include <pm/dsp/variation.hpp>
 #include <numbers>
 
 namespace semilla {
@@ -95,7 +96,9 @@ public:
         bool basket=p.shape==Shape::Basket;
         bool returning=stroke==Pull;
         double strength=std::pow(speed,1.32)*(1+vary*.14*variation.signedUnit());
-        double range=(.33+1.34*travel)*(1+.27*vary*variation.signedUnit());
+        // Vary the physical travel once per gesture, including its return and rebounds.
+        travel=pm::dsp::varied(travel,0,1,vary*100,variation.signedUnit());
+        double range=.33+1.34*travel;
         double tone=.54*(speed-.85)+.27*vary*variation.signedUnit();
         if(!remaining) {
             head=0; phase=0; power=color=0;
