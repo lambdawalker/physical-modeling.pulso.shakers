@@ -1,0 +1,18 @@
+[submodule "Source/DPF"]
+	path = Source/DPF
+	url = https://github.com/DISTRHO/DPF.git
+[submodule "Source/vendor/bgfx"]
+	path = Source/vendor/bgfx
+	url = https://github.com/bkaradzic/bgfx.git
+[submodule "Source/vendor/bx"]
+	path = Source/vendor/bx
+	url = https://github.com/bkaradzic/bx.git
+[submodule "Source/vendor/bimg"]
+	path = Source/vendor/bimg
+	url = https://github.com/bkaradzic/bimg.git
+[submodule "Source/vendor/pulso/common"]
+	path = Source/vendor/pulso/common
+	url = https://github.com/lambdawalker/physical-modeling.pulso.common.git
+[submodule "Source/vendor/pulso/art"]
+	path = Source/vendor/pulso/art
+	url = https://github.com/lambdawalker/physical-modeling.pulso.art.git

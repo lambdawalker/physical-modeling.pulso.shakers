@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: MIT
+#ifndef SEMILLA_SYSTEM_CAIRO
+#define SEMILLA_PORTABLE_UI
+#endif
+#define SDL_MAIN_HANDLED
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include "../Engine.hpp"
+#include "../Draw.hpp"
+#include <SDL.h>
+#include <atomic>
+#include <memory>
+#include <string_view>
+
+using namespace semilla;
+namespace {
+struct Audio {
+    static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
+    Engine engine;
+    std::atomic<float> controls[count]{}, hits[2]{};
+    std::atomic<unsigned> read{0},write{0},silence{0};
+    static constexpr unsigned capacity=128;
+    Event queue[capacity]{};
+    Audio() {
+        for (int i=0; i<count; ++i) controls[i]=defaults[i];
+    }
+    void play(int note) {
+        if (note<0) return;
+        auto cursor=write.load();
+        if (cursor-read.load()==capacity) {
+            if (note==stop || note>=keyOff) silence=1;
+            return;
+        }
+        queue[cursor%capacity]={0,3,{0x90,uint8_t(note%keyOff),uint8_t(note<keyOff?108:0)}};
+        write=cursor+1;
+    }
+    static void callback(void* ptr, Uint8* data, int size) {
+        auto& a=*static_cast<Audio*>(ptr);
+        for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
+        unsigned start=a.read.load(),end=a.write.load(),n=end-start;
+        Event events[capacity];
+        for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
+        a.read=end;
+        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0x90,stop,108}}; }
+        float l[512],r[512],*out[]={l,r};
+        float* dst=reinterpret_cast<float*>(data);
+        for (int left=size/8; left>0; left-=512) {
+            int frames=std::min(512,left);
+            a.engine.render(out,frames,events,n,48000);
+            n=0;
+            for (int i=0; i<frames; ++i) { *dst++=l[i]; *dst++=r[i]; }
+        }
+        for (int i=0; i<2; ++i) a.hits[i]=a.engine.get(count+i);
+    }
+};
+int error() {
+    fprintf(stderr,"Semilla: %s\n",SDL_GetError());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Semilla",SDL_GetError(),nullptr);
+    SDL_Quit();
+    return 1;
+}
+}
+
+int main(int argc,char** argv) {
+    SDL_SetMainReady();
+    bool test=argc==2 && std::string_view(argv[1])=="--test";
+    if (SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO)<0) return error();
+    auto audio=std::make_unique<Audio>();
+    SDL_AudioSpec spec{};
+    spec.freq=48000; spec.format=AUDIO_F32SYS; spec.channels=2; spec.samples=256;
+    spec.callback=Audio::callback; spec.userdata=audio.get();
+    auto device=SDL_OpenAudioDevice(nullptr,0,&spec,nullptr,0);
+    if (!device) return error();
+    auto* window=SDL_CreateWindow("Semilla",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+                                  Canvas::width,Canvas::height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!window) return error();
+    SDL_SetWindowMinimumSize(window,780,540);
+    Panel p;
+#ifdef SEMILLA_PORTABLE_UI
+    Portable output;
+#endif
+    auto write=[&](int i,float value) {
+        p.feedback(i,value);
+        audio->controls[i]=p.values[i];
+    };
+    SDL_PauseAudioDevice(device,0);
+    Uint32 start=SDL_GetTicks();
+    if (test) audio->play(p.letter('q',true));
+    bool running=true;
+    while (running) {
+        SDL_Surface* screen=SDL_GetWindowSurface(window);
+        if (!screen) return error();
+        Canvas canvas{screen->w,screen->h};
+        int w,h;
+        SDL_GetWindowSize(window,&w,&h);
+        auto x=[&](int v){return canvas.localX(v*double(canvas.w)/std::max(1,w));};
+        auto y=[&](int v){return canvas.localY(v*double(canvas.h)/std::max(1,h));};
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            switch (e.type) {
+            case SDL_QUIT: running=false; break;
+            case SDL_WINDOWEVENT:
+                if (e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) p.blur([&](int n){audio->play(n);});
+                p.dirty=true;
+                break;
+            case SDL_KEYDOWN: case SDL_KEYUP:
+                if (!e.key.repeat && (e.type==SDL_KEYUP || !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))))
+                    audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
+                break;
+            case SDL_MOUSEBUTTONDOWN:
+                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
+                break;
+            case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y))); break;
+            case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
+            case SDL_MOUSEWHEEL: {
+                int mx,my;
+                SDL_GetMouseState(&mx,&my);
+                p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
+                break;
+            }
+            }
+        }
+        audio->play(p.hold(Clock::now()));
+        for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());
+        if (p.dirty) {
+            screen=SDL_GetWindowSurface(window);
+            if (!screen) return error();
+            canvas={screen->w,screen->h};
+#ifdef SEMILLA_PORTABLE_UI
+            if (canvas.w<2 || canvas.h<2) { SDL_Delay(15); continue; }
+            Draw(output,p,canvas);
+            SDL_FillRect(screen,nullptr,SDL_MapRGB(screen->format,16,27,32));
+            if (SDL_MUSTLOCK(screen) && SDL_LockSurface(screen)<0) return error();
+            auto* dest=static_cast<Uint8*>(screen->pixels)+canvas.y()*screen->pitch+
+                       canvas.x()*screen->format->BytesPerPixel;
+            auto& frame=output.screen;
+            int result=SDL_ConvertPixels(frame.w,frame.h,SDL_PIXELFORMAT_RGB888,frame.data.data(),
+                                         frame.w*4,screen->format->format,dest,screen->pitch);
+            if (SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
+            if (result<0) return error();
+#else
+            auto* surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,canvas.w,canvas.h);
+            auto* c=cairo_create(surface);
+            Draw(c,p,canvas);
+            cairo_destroy(c);
+            cairo_surface_flush(surface);
+            if (SDL_MUSTLOCK(screen)) SDL_LockSurface(screen);
+            SDL_ConvertPixels(canvas.w,canvas.h,SDL_PIXELFORMAT_RGB888,cairo_image_surface_get_data(surface),
+                              cairo_image_surface_get_stride(surface),screen->format->format,screen->pixels,screen->pitch);
+            if (SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
+            cairo_surface_destroy(surface);
+#endif
+            SDL_UpdateWindowSurface(window);
+        }
+        if (test && SDL_GetTicks()-start>300) running=false;
+        SDL_Delay(15);
+    }
+    SDL_CloseAudioDevice(device);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return test && !audio->hits[0].load() ? 1 : 0;
+}

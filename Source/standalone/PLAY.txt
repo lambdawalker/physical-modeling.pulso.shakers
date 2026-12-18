@@ -1,0 +1,26 @@
+Semilla 1.0.0   •   Pulso maracas and shakers
+
+Start with Rawhide and play Q A W S, then E S Q F. Left and right are
+independent hands. Choose either profile name to mix the 16 instruments.
+Click on a body, tap a handle or play the pads. Drag the scene to turn it,
+scroll to zoom, or disable 3D for two large pads. Right-click to catch.
+
+Gesture      Left        Right
+Push         Q    36      A    44
+Pull         W    37      S    45
+Accent       E    38      D    46
+Sweep        R    39      F    47
+Double       T    40      G    48
+Tap          Y    41      H    49
+Roll         U    42      J    50
+Catch        I    43      K    51
+
+Hold U or J to play alternating strokes. Release to let the grains settle.
+Roll rate divides a beat at the host tempo, or 120 BPM in this app.
+Space or MIDI 35 clears both hands and the room. Drag the piano to scroll.
+Drag the knobs vertically. A right-click resets a control.
+
+In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. Use CC121
+to return to the panel values. Semilla Multi sends the dry left hand to
+outputs 1-2, dry right to 3-4 and stereo room to 5-6. Use regular Semilla
+for the stereo mix.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Semilla
+Comment=Play a pair of physically modeled shakers
+Exec=/usr/bin/semilla
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;Music;
