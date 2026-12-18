@@ -21,10 +21,13 @@ struct Portable final : pm::ui::SoftwareSurface {
         screen.resize(pixel(Canvas::width),pixel(Canvas::height));
         std::fill(screen.data.begin(),screen.data.end(),color);
     }
-    void label(double x,double y,const char* s,int size,unsigned color,int align,bool bold,double alpha) {
+    Face& font(int size,bool bold){
         auto [it,added]=fonts.try_emplace({size,bold},bold ? heavyFont : regularFont,size);
         if (added) it->second.rebuild(density);
-        drawText(x,y,s,color,it->second,align*.5,alpha);
+        return it->second;
+    }
+    void label(double x,double y,const char* s,int size,unsigned color,int align,bool bold,double alpha) {
+        drawText(x,y,s,color,font(size,bold),align*.5,alpha);
     }
     void arc(double x,double y,double radius,double from,double to,unsigned rgb,double width) {
         int steps=std::max(1,int(std::ceil((to-from)*radius*density*.4)));

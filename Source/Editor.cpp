@@ -15,7 +15,7 @@ class Editor final : public UI {
     }
     void write(int i,float v) {
         v=clean(i,v);
-        if (panel.values[i]==v) return;
+        if (panel.get(i)==v) return;
         if (editing!=i) {
             finish(); editParameter(i,true); editing=i;
         }
@@ -38,6 +38,11 @@ class Editor final : public UI {
     }
     bool onKeyboard(const KeyboardEvent& e) override {
         if (e.press && (e.mod&(kModifierAlt|kModifierControl|kModifierSuper))) return false;
+        if(panel.input.active()&&e.press){
+            panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
+                       [this](int i,float v){write(i,v);});
+            repaint();return true;
+        }
         return play(panel.letter(e.key,e.press));
     }
     bool onMouse(const MouseEvent& e) override {
@@ -67,7 +72,7 @@ class Editor final : public UI {
         auto v=view();
         if (v.w<2 || v.h<2) return;
         Draw(output,panel,v,DISTRHO_PLUGIN_NUM_OUTPUTS==6);
-        glClearColor(16.f/255,27.f/255,32.f/255,1);
+        glClearColor(17.f/255,22.f/255,25.f/255,1);
         glClear(GL_COLOR_BUFFER_BIT);
         glDisable(GL_BLEND);
         glMatrixMode(GL_PROJECTION); glLoadIdentity();
@@ -88,7 +93,7 @@ class Editor final : public UI {
 public:
     Editor():UI(Canvas::width,Canvas::height) {
         static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);
-        setGeometryConstraints(780,540,true,false,false);
+        setGeometryConstraints(840,600,true,false,false);
     }
 };
 UI* createUI() { return new Editor; }

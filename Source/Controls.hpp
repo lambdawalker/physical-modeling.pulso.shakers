@@ -19,7 +19,9 @@ constexpr int action(int key) {
 enum ParameterId {
     PitchA, FillA, PanA, LevelA, PitchB, FillB, PanB, LevelB,
     Travel, Hardness, Bounce, Grip, Variation, Division, Room, Master,
-    ModelA, ModelB, count, HitA=count, HitB, total
+    ModelA, ModelB, count, HitA=count, HitB,
+    // Keep existing parameter and output indices stable on host recall.
+    mapStart, total=mapStart+ModelA
 };
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
@@ -50,7 +52,14 @@ constexpr Spec specs[]={
     {"Left movement","a_hit","",0,16777215,0},
     {"Right movement","b_hit","",0,16777215,0}
 };
-static_assert(std::size(specs)==total && std::size(strokeNames)==strokes);
+static_assert(std::size(specs)==mapStart && std::size(strokeNames)==strokes);
+using Routes=std::array<int,ModelA>; // Zero restores the factory route.
+inline int controller(const Routes& routes,int i){
+    if(routes[i])return routes[i]-1;
+    int cc=i==Grip?1:i==Travel?20:i==Hardness?21:-1;
+    if(cc>=0)for(int code:routes)if(code==cc+1)return -1;
+    return cc;
+}
 using Patch=std::array<float,count>;
 constexpr Patch defaults=[] {
     Patch p{};
@@ -64,6 +73,7 @@ constexpr Kit kits[]={
 };
 constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB;}
 inline float clean(unsigned i,float v){
+    if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
     return discrete(i)?std::round(v):v;

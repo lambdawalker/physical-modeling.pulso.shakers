@@ -81,6 +81,22 @@ void checkControls() {
         assert(diff(main,render(dry,{cc,hit(0,36)}))>.05);
         assert(diff(main,render(dry,{cc,{0,3,{0xb0,121,0}},hit(0,36)}))==0);
     }
+    // An assigned CC acts on the sound while keeping the saved patch intact.
+    Engine mapped;
+    mapped.set(mapStart+LevelA,44);
+    assert(mapped.get(mapStart+LevelA)==44);
+    float l[1024],r[1024],*out[]={l,r};
+    Event mute[]={{0,3,{0xb0,43,0}},hit(0,36)};
+    mapped.render(out,1024,mute,2,48000);
+    double quiet=0;
+    for(int i=0;i<1024;++i)quiet+=l[i]*l[i];
+    assert(mapped.get(LevelA)==defaults[LevelA]);
+    mapped.set(mapStart+LevelA,0);
+    mapped.activate();
+    mapped.render(out,1024,mute,2,48000);
+    double loud=0;
+    for(int i=0;i<1024;++i)loud+=l[i]*l[i];
+    assert(loud>quiet*2);
     std::printf("All %d controls, %zu profiles, eight gestures, MIDI overrides and deterministic variation passed\n",count,std::size(profiles));
 }
 void phrase() {
@@ -101,8 +117,12 @@ void phrase() {
     auto a60=render(p,{hit(0,42)},24000,256,false,60.);
     auto a120=render(p,{hit(0,42)},24000,256,false,120.);
     assert(a60.energy(0,6000,11400)<1e-9 && a120.energy(0,6000,11400)>0);
+    // Releasing before the second pulse leaves precisely one push. Full-range
+    // travel variation changes its decay, so compare the entire waveform.
     auto ended=render(p,{hit(0,42),hit(5100,42,0)},24000);
-    assert(ended.energy(0,11500)==0);
+    assert(diff(ended,render(p,{hit(0,36)},24000))==0);
+    auto fixed=p;fixed[Variation]=0;
+    assert(render(fixed,{hit(0,42),hit(5100,42,0)},24000).energy(0,11500)==0);
     auto caught=render(p,{hit(0,42),hit(0,50),hit(2600,43)},15000,256,true);
     assert(!caught.energy(0,2600) && caught.energy(2,6000)>0);
     std::puts("Block boundaries, independence, room sum, panic, tempo and note-off passed");

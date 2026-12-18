@@ -23,11 +23,11 @@ Start with **Rawhide**. Alternate **Q A W S**, then play **E S Q F**. Hold **U**
 
 MIDI **35**, CC120 and CC123 clear all sound. 70 and 82 are aliases for the left and right push. All channels play the same pair. One-shot notes ignore note-off. Release a roll on the channel that started it. A zero-velocity note-on also releases it. Rolls begin on the incoming note and follow tempo changes. They stop on a host transport transition from play to stop. The standalone uses 120 BPM.
 
-Click a body to shake it, a handle or metal cap to tap, or an exposed net to play the return. Right-click to catch. Drag to orbit and scroll to zoom. Turn off **Motion** for a still model or **3D** for [two large playable pads](Screenshots/Pads.png). Drag the keyboard sideways to change range. Hold an on-screen roll key for more than 105 ms to start rolling. A quick tap on that key plays a double.
+Click a body to shake it, a handle or metal cap to tap, or an exposed net to play the return. Right-click to catch. Drag to orbit and scroll to zoom. Turn off **Motion** for a still model or **3D** for [two large playable pads](Screenshots/Pads.png). The keyboard shows note names, octaves and typing shortcuts. MIDI 60 is C4. Drag the keys or scroll bar sideways, use the wheel, or click a numbered slot to reveal its notes. Click the articulation arrows to choose a gesture and its name to play it. Hold an on-screen roll key for more than 105 ms to start rolling. A quick tap on that key plays a double.
 
 ## Choose the pair
 
-Click either hand's profile name to open the [profile list](Screenshots/Profiles.png). Times on the list describe measured stroke widths in the reference performances. Travel, velocity, fill and the gesture change the sounding duration.
+Use the arrows beside the pair name or click the name to choose a pair. Each numbered slot shows its instrument abbreviation. Click either hand's profile name above the models to open the [profile list](Screenshots/Profiles.png). Times on the list describe measured stroke widths in the reference performances. Travel, velocity, fill and the gesture change the sounding duration.
 
 | Pair | Left | Right | Try |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ Click either hand's profile name to open the [profile list](Screenshots/Profiles
 | [Samba](Screenshots/Samba.png) | Ganza | Samba Double | A metal shaker and a double tube |
 | [Beads](Screenshots/Beads.png) | Shekere | Maraca Beads | A shell tap under a bead-net sweep |
 
-The picker also includes Cabasa Mini, Egg Bright, Maraca Mini and Studio Alloy. Pair buttons set profiles, pitch, fill, travel, hardness and rebound. They preserve your mix, grip, roll rate and variation. The highlight identifies the current pair.
+The picker also includes Cabasa Mini, Egg Bright, Maraca Mini and Studio Alloy. Pairs set profiles, pitch, fill, travel, hardness and rebound. They preserve your mix, grip, roll rate and variation. The header shows Custom for combinations outside the six pairs.
 
 ### Hear the profiles side by side
 
@@ -59,7 +59,9 @@ To regenerate it from a local build, run `python3 Demos/compare.py bin/Semilla.v
 
 ## Shape the sound
 
-Drag a slider horizontally or a knob vertically. Right-click a control to reset it. The host can automate and save all 18 sound parameters.
+Drag a knob vertically or click its number to type a value. Enter applies the change and Escape cancels it. Roll rate accepts divisions such as **1/16**, **8T** and **32**. Right-click a knob to reset it.
+
+Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means unassigned. Delete restores the factory route if available. The host can save all 18 sound parameters and the CC assignments. The standalone accepts mouse and computer keyboard input.
 
 | Control | What to listen for |
 | --- | --- |
@@ -69,11 +71,11 @@ Drag a slider horizontally or a knob vertically. Right-click a control to reset 
 | Hardness · CC21 | Change the balance of low and high modes during a stroke. |
 | Rebound | Change energy retained through successive impacts. |
 | Grip · CC1 | Add damping during a stroke. Try raising the wheel during a sweep. |
-| Variation | Vary speed, grain positions, attack and duration. Zero repeats isolated strokes deterministically. |
+| Variation | Vary travel by the selected fraction of its full range, bounded at 0 and 100. For example, at 60 travel and 25% variation each hit uses 35–85. Nonzero variation can sound wider in older sessions. The switch between Travel and Variation restores the depth when up and bypasses it when down. Zero repeats isolated strokes deterministically. |
 | Roll rate | Select eighths, eighth triplets, sixteenths, sixteenth triplets or thirty-seconds. |
 | Room and Output | Set the stereo room send and overall level. |
 
-Controllers temporarily override their corresponding panel values. Move that parameter or send CC121 to restore panel control. The saved patch retains the host parameters.
+The table lists the factory assignments. Controllers temporarily override their corresponding panel values. Move that parameter or send CC121 to restore panel control. The saved patch retains the host parameters.
 
 ## Installation
 

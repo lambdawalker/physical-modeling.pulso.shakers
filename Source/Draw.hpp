@@ -10,6 +10,7 @@
 #include <numbers>
 
 namespace semilla {
+namespace theme=pm::ui::theme;
 class Draw {
 #ifdef SEMILLA_PORTABLE_UI
     Portable& c;
@@ -19,8 +20,8 @@ class Draw {
     Panel& panel;
     Clock::time_point now=Clock::now();
     static constexpr double pi=std::numbers::pi;
-    static constexpr unsigned bg=0x101b20, well=0x19282e, edge=0x32444b, ink=0xf6efdf,
-        muted=0xa2b7bc, mint=0x68dec4, amber=0xffb46a, accents[]={amber,mint};
+    static constexpr unsigned bg=theme::backgroundColor, well=theme::well, edge=theme::edge, ink=theme::paper,
+        muted=theme::muted, mint=theme::teal, amber=theme::amber, accents[]={amber,mint};
 #ifdef SEMILLA_PORTABLE_UI
     void text(double x,double y,const char* s,int size,unsigned rgb,int align=0,bool bold=false,double alpha=1) {
         c.label(x,y,s,size,rgb,align,bold,alpha);
@@ -71,27 +72,67 @@ class Draw {
     void disc(double x,double y,double r,unsigned rgb,double alpha=1) {
         color(rgb,alpha); ellipse(x,y,r,r); cairo_fill(c);
     }
-    void gradient(double x,double y,double u,double v,std::initializer_list<unsigned> colors) {
-        auto g=cairo_pattern_create_linear(x,y,u,v);
-        int i=0;
-        for (unsigned rgb:colors)
-            cairo_pattern_add_color_stop_rgb(g,double(i++)/(colors.size()-1),
-                (rgb>>16)/255.,((rgb>>8)&255)/255.,(rgb&255)/255.);
-        cairo_set_source(c,g); cairo_pattern_destroy(g);
-    }
 #endif
+    struct Brush final : theme::Brush {
+        Draw& owner;
+        explicit Brush(Draw& d):owner(d){}
+        void fill(Rect r,unsigned rgb,int radius)override{
+            if(r.w>0&&r.h>0)owner.box(r,rgb,std::min(radius,std::min(r.w,r.h)/2));
+        }
+        void line(int x,int y,int u,int v,unsigned color,double w)override{owner.line(x,y,u,v,color,w);}
+        void arc(int x,int y,int r,double a,double b,unsigned rgb,double w)override{
+#ifdef SEMILLA_PORTABLE_UI
+            owner.c.arc(x,y,r,a,b,rgb,w);
+#else
+            auto c=owner.c;
+            owner.color(rgb);cairo_set_line_width(c,w);
+            cairo_new_sub_path(c);cairo_arc(c,x,y,r,a,b);cairo_stroke(c);
+#endif
+        }
+        int measure(const char* s,pm::ui::Type t)override{
+            int size=pm::ui::sizes[t];bool bold=t!=pm::ui::regular;
+#ifdef SEMILLA_PORTABLE_UI
+            auto& c=owner.c;
+            return int(std::lround(c.font(size,bold).width(s)/c.density));
+#else
+            auto c=owner.c;
+            cairo_select_font_face(c,"DejaVu Sans",CAIRO_FONT_SLANT_NORMAL,
+                                   bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
+            cairo_set_font_size(c,size);
+            cairo_text_extents_t extents{};
+            cairo_text_extents(c,s,&extents);
+            return int(std::lround(extents.x_advance));
+#endif
+        }
+        void text(int x,int y,const char* s,unsigned color,pm::ui::Type t)override{
+            owner.text(x,y,s,pm::ui::sizes[t],color,0,t!=pm::ui::regular);
+        }
+    } g{*this};
+
     void menu() {
         int d=panel.menu;
         if(d<0) return;
-        box({225,77,590,325},0x030d13,12);
-        box({228,80,584,319},edge,10);
-        box({229,81,582,317},0x16252c,9);
-        text(252,107,d?"Right hand":"Left hand",17,accents[d],0,true);
-        text(788,106,"Select a profile    ·    Click outside to close",13,muted,2);
+        g.frame({16,74,1088,436},well,12);
+        text(36,114,d==2?"SHAKER PAIRS":d?"RIGHT HAND":"LEFT HAND",14,mint,0,true);
+        text(1082,114,"Click outside to close",13,theme::sand,2);
+        if(d==2){
+            for(int j=0;j<int(std::size(kits));++j){
+                auto r=kit(j);
+                int i=order[j];
+                const auto& k=kits[i];
+                bool selected=panel.preset()==i;
+                g.frame(r,selected||panel.choice==j?theme::raised:theme::surface,8,selected?mint:edge);
+                text(r.x+18,r.y+30,k.name,16,ink,0,true);
+                char label[80];
+                snprintf(label,sizeof label,"%s  /  %s",profiles[k.left].name,profiles[k.right].name);
+                text(r.x+18,r.y+57,label,13,theme::sand);
+            }
+            return;
+        }
         for(int i=0;i<int(std::size(profiles));++i) {
             auto r=menuItem(i);
             bool selected=int(panel.values[ModelA+d])==i;
-            box(r,selected?accents[d]:panel.choice==i?edge:0x21343b,5);
+            g.frame(r,selected?mint:panel.choice==i?theme::raised:theme::surface,6);
             art::Rattle appearanceSample;
             appearance(appearanceSample,i,d);
             disc(r.x+17,r.cy(),7,bg);
@@ -103,26 +144,33 @@ class Draw {
         }
     }
     void stage() {
+        g.frame({16,74,628,436},well,12);
         const auto& pose=panel.pose;
+        for(int d=0;d<2;++d){
+            auto r=profileBox(d);
+            g.frame(r,theme::surface,6,d==panel.selected?mint:edge);
+            text(r.x+12,r.cy()+4,d?"RIGHT":"LEFT",12,accents[d],0,true);
+            g.center(r,profiles[int(panel.values[ModelA+d])].name,ink,pm::ui::bold);
+            g.right(r.x+r.w-12,r.cy()+4,"v",mint);
+        }
         const char* names[]={"3D","Motion","−","+","Reset view"};
         for(int i=0;i<int(std::size(views));++i) {
             if(i && !pose.threeD) break;
             auto r=views[i];
             bool on=i==0?pose.threeD:i==1 && pose.motion;
-            box(r,on?0x203e3e:well,5);
-            text(r.cx(),r.cy()+5,names[i],13,on?mint:muted,1,true);
+            g.button(r,names[i],on);
         }
         if(pose.threeD) {
             for(int i=-13;i<=13;++i) for(int j=-5;j<=5;++j)
-                disc(520+21*i,230+21*j,.92,edge,.54);
+                disc(viewport.cx()+21*i,viewport.cy()+21*j,.92,edge,.54);
             panel.animate(now);
             for(int d=0;d<2;++d) {
                 auto f=panel.flashes[d];
                 double active=f.intensity(now,.32);
                 if(pose.motion && active>0 && f.stroke()!=Catch) {
-                    double x=520+(d?1:-1)*pose.zoom*114;
+                    double x=viewport.cx()+(d?1:-1)*pose.zoom*114;
                     for(int i=0;i<3;++i) {
-                        double y=209+17*i;
+                        double y=viewport.cy()-21+17*i;
                         double start=x+(d?1:-1)*(79+25*(1-active));
                         line(start,y,start+(d?1:-1)*(16-i*4),y,accents[d],3,active);
                     }
@@ -150,112 +198,61 @@ class Draw {
         if(n>=0) {
             char msg[104];
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
-            text(520,367,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
-        } else text(520,367,"Click to shake    ·    Hold U or J to roll",15,ink,1,true);
-        text(520,388,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to catch"
+            text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
+        } else text(viewport.cx(),449,"Click to shake    ·    Hold U or J to roll",15,ink,1,true);
+        text(viewport.cx(),482,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to catch"
             : "Right-click to catch    ·    Drag the keyboard to scroll",13,muted,1);
     }
-    void controls() {
-        constexpr const char* names[]={"Pitch","Fill","Pan","Level"};
-        for(int d=0;d<2;++d) {
-            int x=20+d*814;
-            box({x,87,186,307},well,10);
-            disc(x+20,106,4,accents[d]);
-            text(x+33,110,d?"RIGHT HAND":"LEFT HAND",12,accents[d],0,true);
-            auto r=profileBox(d);
-            box(r,edge,5);
-            text(r.x+8,r.cy()+5,profiles[int(panel.values[ModelA+d])].name,14,ink,0,true);
-            int u=r.x+r.w-15;
-            line(u-4,r.cy()-2,u,r.cy()+2,accents[d],2);
-            line(u+4,r.cy()-2,u,r.cy()+2,accents[d],2);
+    void controls(){
+        static constexpr const char* names[]={"Pitch","Fill","Pan","Level","Travel","Hardness","Rebound",
+                                             "Grip","Variation","Roll rate","Room","Output"};
+        g.frame({660,74,444,436},theme::surface,11);
+        for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
+        for(int d=0;d<2;++d){
+            int y=119+d*108;
+            text(674,y,d?"02":"01",13,d==panel.selected?mint:muted,0,true);
+            text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?mint:muted,0,true);
         }
-        box({20,410,1000,119},well,9);
-        for(int i=0;i<ModelA;++i) {
-            Rect r=control(i);
+        for(int i=0;i<ModelA;++i){
+            auto dial=control(i);
             auto s=specs[i];
-            double v=panel.values[i], u=(v-s.lo)/(s.hi-s.lo);
-            char label[40];
-            if(i==Division) snprintf(label,sizeof label,"%s",divisions[int(v)]);
-            else snprintf(label,sizeof label,i==Master || i==PitchA || i==PitchB ? "%.1f %s" : "%.0f %s",v,s.unit);
-            if (i<8) {
-                if (i%4==2) {
-                    if (std::abs(v)<.5) snprintf(label,sizeof label,"C");
-                    else snprintf(label,sizeof label,"%c %.0f",v<0?'L':'R',std::abs(v));
-                }
-                text(r.x,r.y+17,names[i%4],14,ink);
-                text(r.x+r.w,r.y+17,label,14,accents[i/4],2,true);
-                int y=r.y+36,x=Track{r.x,r.x+r.w-1}.pixel(u);
-                line(r.x,y,r.x+r.w-1,y,bg,6);
-                line(i%4==2?r.cx():r.x,y,x,y,accents[i/4],4);
-                disc(x,y,6,ink);
-            } else {
-                int x=r.cx(), y=470;
-                unsigned accent=i<=Grip?amber:mint;
-                if (i==Variation || i==Room) line(r.x,427,r.x,512,edge);
-                text(x,434,s.name,14,ink,1,true);
-                double start=.76*pi, end=start+1.48*pi*u;
-#ifdef SEMILLA_PORTABLE_UI
-                c.arc(x,y,25,start,2.24*pi,bg,4);
-                if (end>start) c.arc(x,y,25,start,end,accent,4);
-                disc(x,y+2,20,0x0b1519);
-                disc(x,y,19,0x354950);
-#else
-                color(bg); cairo_new_sub_path(c); cairo_set_line_width(c,4);
-                cairo_arc(c,x,y,25,start,2.24*pi); cairo_stroke(c);
-                color(accent); cairo_arc(c,x,y,25,start,end); cairo_stroke(c);
-                disc(x,y+2,20,0x0b1519);
-                gradient(x,y-19,x,y+19,{0x536970,0x26383e});
-                ellipse(x,y,19,19); cairo_fill(c);
-#endif
-                line(x+8*std::cos(end),y+8*std::sin(end),x+17*std::cos(end),y+17*std::sin(end),ink,3);
-                text(x,515,label,14,accent,1,true);
+            auto value=panel.values[i];
+            text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
+            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i),
+                       i==Variation?mint:amber);
+            if(i==Division){
+                box(dial.value,theme::surface);
+                if(panel.input.editing(i,pm::ui::Entry::Value))
+                    panel.input.field(g,dial.value,divisions[int(value)],amber);
+                else g.center(dial.value,divisions[int(value)],amber,pm::ui::mono);
             }
         }
+        pm::ui::paintSwitch(g,variationSwitch,panel.values[Variation]>0);
     }
-    void triggers() {
-        for (int n=0; n<16; ++n) {
-            Rect r=pad(n);
+    void triggers(){
+        for(int n=0;n<16;++n){
+            auto r=pad(n);
             auto f=panel.flashes[n/8];
             unsigned accent=accents[n/8];
-            if(n%8==0) {
-                text(24,r.cy()+5,parts[n/8],15,accent,0,true);
-                for(int j=0;j<3;++j) {
-                    int x=90+j*6; double h=2+(j+2)*f.intensity(now,.22)*2.3;
-                    line(x,r.cy()+h,x,r.cy()-h,accent,3);
-                }
-            }
-            bool lit=f.intensity(now)>0 && f.key()==n%8;
-            box(r,lit?accent:panel.hover==n?edge:well,5);
-            box({r.x+7,r.y+7,23,24},bg,4);
+            if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
+            bool lit=f.intensity(now)>0&&f.key()==n%8;
+            g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
+            box({r.x+7,r.cy()-12,23,24},well,4);
             char key[2]={char(std::toupper(keys[n])),0};
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
-            text(r.x+36,r.cy()+5,strokeNames[n%8],14,lit?bg:ink);
+            text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
-#ifndef SEMILLA_PORTABLE_UI
-        cairo_save(c);
-        cairo_rectangle(c,keyboard.x,keyboard.y,keyboard.w,keyboard.h); cairo_clip(c);
-#endif
-        for (bool dark:{false,true}) for (int n=0; n<128; ++n) if (black(n)==dark) {
-            auto r=pianoKey(n,panel.shift);
-            if (r.x+r.w<keyboard.x || r.x>=keyboard.x+keyboard.w) continue;
+        int current=panel.padIndex();
+        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
+            constexpr const char* symbols[]={"P","L","A","S","D","T","R","X"};
             int k=action(n);
-            bool lit=k>=0 && panel.flashes[k/8].intensity(now)>0 && panel.flashes[k/8].key()==k%8;
-            unsigned rgb=k>=0 ? accents[k/8] : 0x63757a;
-            box(r,dark?0x0c161c:k>=0?ink:0x8e9c9d,3);
-            if (k>=0 || n==stop) {
-                box({r.x+2,r.y+r.h-6,r.w-4,4},n==stop?0xed826a:rgb,1);
-                if (lit) box(r,rgb,3);
-                char number[8];
-                snprintf(number,sizeof number,"%d",n);
-                text(r.cx(),r.y+r.h-10,number,11,dark && !lit?ink:bg,1,true);
-            }
-        }
-#ifdef SEMILLA_PORTABLE_UI
-        box({0,keyboard.y,keyboard.x,keyboard.h},bg);
-        box({keyboard.x+keyboard.w,keyboard.y,Canvas::width-keyboard.x-keyboard.w,keyboard.h},bg);
-#else
-        cairo_restore(c);
-#endif
+            if(n==stop)return {n,'!',"X"};
+            if(k<0)return {n,0,nullptr,false,true};
+            const auto& f=panel.flashes[k/8];
+            char key=n==first+k?char(std::toupper(keys[k])):0;
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected};
+        });
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
@@ -268,26 +265,14 @@ public:
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
 #endif
-        box({0,0,1040,72},well);
-        for(int i=0;i<2;++i) {
-            int x=33+19*i;
-            line(x-6,49,x+5,25,accents[i],4);
-            disc(x+4,29,8.3,accents[i]);
-            line(x-2,26,x+10,31,well,2);
-        }
-        text(75,45,"Semilla",29,ink,0,true);
-        text(210,43,multi?"MULTI":"PULSO",12,muted,0,true);
-        for(int i=0;i<int(std::size(kits));++i) {
-            Rect r=kit(i);
-            bool chosen=kits[i].left==int(panel.values[ModelA]) && kits[i].right==int(panel.values[ModelB]);
-            box(r,chosen?ink:edge,5);
-            text(r.cx(),r.cy()+5,kits[i].name,13,chosen?bg:ink,1,true);
-        }
-        box(panic,0x493439,5);
-        box({890,31,10,10},0xff9b84,1);
-        text(911,41,"Stop",14,0xffad95,0,true);
-        text(1008,41,"Space",13,ink,2);
-        stage(); controls(); triggers(); menu();
+        int i=panel.preset();
+        pm::ui::brand(g,"SEMILLA",i<0?"Custom":kits[i].name);
+        text(391,38,multi?"MULTI":"PAIR",13,theme::sand,1,true);
+        for(int d=0;d<2;++d)
+            strip.draw(g,d,panel.selected,2,codes[int(panel.values[ModelA+d])],float(panel.flashes[d].intensity(now)),parts[d]);
+        g.button(panic,"Stop   /   Space");
+        if(panel.menu<0){stage();controls();}
+        triggers();menu();
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);
 #endif

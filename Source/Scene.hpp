@@ -9,11 +9,10 @@
 
 namespace semilla {
 using pm::ui::Rect;
-constexpr Rect viewport{218,110,604,240};
-constexpr Rect views[]={{233,81,56,25},{296,81,83,25},
-                        {631,81,36,25},{673,81,36,25},{715,81,94,25}};
-constexpr Rect flatPad(int d){return {264+267*d,146,245,162};}
-
+constexpr Rect viewport{28,166,604,240};
+constexpr Rect views[]={{30,88,58,29},{96,88,90,29},
+                        {411,88,42,29},{461,88,42,29},{511,88,117,29}};
+constexpr Rect flatPad(int d){return {74+267*d,202,245,162};}
 // Per-editor software depth buffer. Pixel centers and hit tests use the
 // same projection. Static scenes survive repaints for parameter changes.
 class Scene {
