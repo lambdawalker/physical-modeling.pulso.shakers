@@ -22,6 +22,8 @@ int main(int argc,char** argv) {
     for(Canvas v:{Canvas{840,600},Canvas{1451,861},Canvas{2240,1600},Canvas{1120,800}}) {
         Draw(output,p,v);
         auto& im=output.screen;
+        auto& shortcut=output.font(pm::ui::sizes[pm::ui::mono],pm::ui::mono);
+        assert(shortcut.width("I")==shortcut.width("W"));
         assert(im.w==output.pixel(Canvas::width) && im.h==output.pixel(Canvas::height));
         assert(im.w<=v.w && im.h<=v.h);
         assert(p.surface(235,249)==Push && p.surface(414,249)==strokes+Push);

@@ -89,24 +89,30 @@ class Draw {
             cairo_new_sub_path(c);cairo_arc(c,x,y,r,a,b);cairo_stroke(c);
 #endif
         }
-        int measure(const char* s,pm::ui::Type t)override{
-            int size=pm::ui::sizes[t];bool bold=t!=pm::ui::regular;
 #ifdef SEMILLA_PORTABLE_UI
+        int measure(const char* s,pm::ui::Type t)override{
             auto& c=owner.c;
-            return int(std::lround(c.font(size,bold).width(s)/c.density));
-#else
-            auto c=owner.c;
-            cairo_select_font_face(c,"DejaVu Sans",CAIRO_FONT_SLANT_NORMAL,
-                                   bold?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
-            cairo_set_font_size(c,size);
-            cairo_text_extents_t extents{};
-            cairo_text_extents(c,s,&extents);
-            return int(std::lround(extents.x_advance));
-#endif
+            return int(std::lround(c.font(pm::ui::sizes[t],t).width(s)/c.density));
         }
         void text(int x,int y,const char* s,unsigned color,pm::ui::Type t)override{
-            owner.text(x,y,s,pm::ui::sizes[t],color,0,t!=pm::ui::regular);
+            owner.c.drawText(x,y,s,color,owner.c.font(pm::ui::sizes[t],t));
         }
+#else
+        void font(pm::ui::Type t){
+            cairo_select_font_face(owner.c,t==pm::ui::mono?"DejaVu Sans Mono":"DejaVu Sans",CAIRO_FONT_SLANT_NORMAL,
+                                   t==pm::ui::regular?CAIRO_FONT_WEIGHT_NORMAL:CAIRO_FONT_WEIGHT_BOLD);
+            cairo_set_font_size(owner.c,pm::ui::sizes[t]);
+        }
+        int measure(const char* s,pm::ui::Type t)override{
+            font(t);
+            cairo_text_extents_t extents{};
+            cairo_text_extents(owner.c,s,&extents);
+            return int(std::lround(extents.x_advance));
+        }
+        void text(int x,int y,const char* s,unsigned color,pm::ui::Type t)override{
+            font(t);owner.color(color);cairo_move_to(owner.c,x,y);cairo_show_text(owner.c,s);
+        }
+#endif
     } g{*this};
 
     void menu() {
