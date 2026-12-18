@@ -2,7 +2,7 @@
 
 A pair of physically modeled maracas and shakers for Pulso. Play each hand independently, mix any two of 16 instruments or hold a note for a tempo-synced roll. The VST3 and standalone app synthesize each stroke from collisions and resonances. They work offline without a sample library.
 
-[Listen to the four-bar demo](Demos/Seeds.wav) · [Get the MIDI](Demos/Seeds.mid) · [How the model works](docs/Model.md) · [Measurements](docs/Measurements.md) · [Verification](docs/Verification.md)
+[Listen to the four-bar demo](Demos/Seeds.wav) · [Compare all 16 profiles](Demos/Profiles.wav) · [Get the MIDI](Demos/Seeds.mid) · [How the model works](docs/Model.md) · [Measurements](docs/Measurements.md) · [Verification](docs/Verification.md)
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)
 
@@ -39,6 +39,23 @@ Click either hand's profile name to open the [profile list](Screenshots/Profiles
 | [Beads](Screenshots/Beads.png) | Shekere | Maraca Beads | A shell tap under a bead-net sweep |
 
 The picker also includes Cabasa Mini, Egg Bright, Maraca Mini and Studio Alloy. Pair buttons set profiles, pitch, fill, travel, hardness and rebound. They preserve your mix, grip, roll rate and variation. The highlight identifies the current pair.
+
+### Hear the profiles side by side
+
+The [32-second comparison](Demos/Profiles.wav) uses the installed stereo VST3. Each profile plays the same push, pull, accent, sweep, tap and double. The left hand is centered with room and variation off. The times below are in seconds.
+
+| Start | Instrument | Start | Instrument |
+| ---: | --- | ---: | --- |
+| 0 | Maraca Large | 16 | Cabasa Steel |
+| 2 | Maraca Medium | 18 | Cabasa Wood |
+| 4 | Maraca Mini | 20 | Ganza |
+| 6 | Maraca Beads | 22 | Samba Double |
+| 8 | Caxixi Basket | 24 | Studio Alloy |
+| 10 | Caxixi Rattan | 26 | Studio Grain |
+| 12 | Shekere | 28 | Egg Bright |
+| 14 | Cabasa Mini | 30 | Egg Pocket |
+
+To regenerate it from a local build, run `python3 Demos/compare.py bin/Semilla.vst3` with Pedalboard, mido and NumPy.
 
 ## Shape the sound
 
