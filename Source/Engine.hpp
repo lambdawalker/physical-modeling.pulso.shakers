@@ -10,11 +10,11 @@ using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
     Rattle voices[2];
     pm::dsp::Room room;
-    std::array<double,count> current{};
+    std::array<double,total> current{};
     Patch target{};
     double rate=0, smooth=0, interval=0;
     unsigned clock=0, serial=0;
-    float hits[2]{};
+    float hits[2]{}, traces[2]{};
     Routes routes{},overrides{};
     double beatSamples=0;
     void configure() {
@@ -23,16 +23,18 @@ class Engine {
     }
     void resetSound() {
         for(int d=0;d<2;++d) {
-            voices[d].reset(rate,d); hits[d]=0;
+            voices[d].reset(rate,d); hits[d]=traces[d]=0;
         }
         room={};
         room.setup(rate,1);
         clock=0;
         configure();
     }
-    void excite(int d,int s,double speed,bool roll=false) {
+    void excite(int d,int s,double speed,bool roll=false,bool direct=false) {
+        const double brake=direct && patch[Inertia]?target[BrakeA+d]*.01:-1.;
         double span=voices[d].strike(s,speed,target[4*d+1]*.01,
-                 target[Travel]*.01,target[Bounce]*.01,target[Variation]*.01);
+                 target[Travel]*.01,target[Bounce]*.01,target[Variation]*.01,brake);
+        traces[d]=float(voices[d].lastPath());
         // One exact 24-bit UI value carries a sequence, held-roll flag,
         // flight time, velocity and the actual direction of contact.
         hits[d]=float(((++serial&31)<<19)|(unsigned(roll)<<18)|(unsigned(span+.5)<<10)|
@@ -40,7 +42,7 @@ class Engine {
     }
     // MIDI overrides are temporary. The host patch stays in display units.
     void updateOverrides(){
-        for(int i=0;i<ModelA;++i){
+        for(int i:dials){
             const auto& s=specs[i];
             target[i]=overrides[i]?clean(i,s.lo+(overrides[i]-1)*((s.hi-s.lo)/127.f)):patch[i];
         }
@@ -58,10 +60,12 @@ class Engine {
             else if(key==120||key==123){resetSound();return;}
             else {
                 if(key>=120)return;
-                int i=0;
-                while(i<ModelA&&controller(routes,i)!=key)++i;
-                if(i==ModelA)return;
-                overrides[i]=value+1;
+                for(int i:dials)if(controller(routes,i)==key){
+                    overrides[i]=value+1;
+                    updateOverrides();
+                    return;
+                }
+                return;
             }
             updateOverrides();
             return;
@@ -82,7 +86,7 @@ class Engine {
             v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
             s=Push;
         }
-        excite(d,s,speed,roll);
+        excite(d,s,speed,roll,!roll);
     }
     static float limit(double x) {
         double a=std::abs(x);
@@ -91,22 +95,27 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
-        if(i>=mapStart)return i<total?routes[i-mapStart]:0;
-        return i<count?patch[i]:hits[i-count];
+        if(i>=total)return 0;
+        if(routeId(i))return routes[dialFor(i)];
+        if(i==HitA||i==HitB)return hits[i-HitA];
+        if(i==TraceA||i==TraceB)return traces[i-TraceA];
+        return patch[i];
     }
     void set(unsigned i,float value) {
-        if(i>=mapStart&&i<total){
+        if(routeId(i)){
             int code=int(clean(i,value));
-            if(routes[i-mapStart]!=code){
+            if(routes[dialFor(i)]!=code){
                 auto previous=routes;
-                routes[i-mapStart]=code;
-                for(int j=0;j<ModelA;++j)if(controller(previous,j)!=controller(routes,j))overrides[j]=0;
+                routes[dialFor(i)]=code;
+                for(int j:dials)if(controller(previous,j)!=controller(routes,j))overrides[j]=0;
             }
             return;
         }
-        if(i>=count) return;
+        if(i>=total || outputId(i))return;
+        if((i==ModelA || i==ModelB) && patch[i]!=clean(i,value))
+            hits[i-ModelA]=traces[i-ModelA]=0;
         patch[i]=clean(i,value);
-        if(i<ModelA)overrides[i]=0;
+        overrides[i]=0;
     }
     void activate() {rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}

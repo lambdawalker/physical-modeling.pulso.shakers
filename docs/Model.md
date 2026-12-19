@@ -10,6 +10,16 @@ The bin contents drive short, independently randomized streams of signed impulse
 
 [The engine](../Source/Engine.hpp) processes sample-offset events, scheduled return strokes and fractional roll intervals. It uses fixed storage, two independent random sequences per hand, the shared Common resonators, MIDI ordering, room and stereo bus layout. Ordinary CCs precede notes at equal offsets in blocks of up to 512 events. Larger blocks use host order. There is no audio allocation, file access, look-ahead, background sample service or dependency on the editor.
 
+## Inertia on Rawhide
+
+The optional [motion model](../Source/Inertia.hpp) replaces the Classic landing generator for explicit Push and Pull notes on Maraca Large and Medium. The note starts at the beginning of braking. The sign chooses the moving wall. Entry speed depends on velocity, distance depends on realized Travel and Brake sets the shape. The controller is captured at note-on. Grip and Hardness stay live. Neither a note-off nor a later Brake change redirects an existing stroke.
+
+Let `u` be elapsed time divided by the stopping duration. The hand speed as a fraction of entry speed is `1 / (1 + (u / (1 - u))^n)`, with endpoints 1 and 0. The exponent runs from 2 to 8 with Brake. The speed at u plus the speed at 1 minus u equals the entry speed. A trapezoidal sum over the 0.5 ms steps therefore covers the same distance at every Brake setting. At velocity 90 and CC20 = 64 with Variation off, stopping takes 40 ms. The normalized trajectory is a design estimate.
+
+Fill controls the population of 12 to 48 groups and available clearance. In an isolated stroke each group begins at hand speed. Positions are relative to the shell and velocities are in the room frame. A reversal preserves the moving bed. Collisions reflect relative velocity using the profile restitution and Rebound. Their squared relative speed contributes energy once to the current bin of the existing voice. The 24 resonances, noise, panning and room remain shared with Classic. Residual flights have a 170 ms limit after the hand stops. Catch clears the hand and its grain state. Panic clears both hands and the room.
+
+The two existing movement outputs still carry direction, velocity and timing. Two appended display outputs encode the realized Brake and Travel at 7 bits each, Fill and restitution at 5 bits each. The editor reconstructs a representative stroke at quarter speed. That illustration starts with a settled bed. The audio retains the actual grain history through overlapping strokes and runs independently of the editor.
+
 ## Calibration and limits
 
 The [measurement tool](../tools/measure.py) reads 16 playing windows identified by source ID. Two additional clips, LP Professional Maracas and Munyungo Signature Shekere, contained substantial competing audio and were left out of the fit. The runtime includes only aggregate statistics and model parameters. Source audio and video stay outside the repository. Each of the six families has at least one modeled profile.

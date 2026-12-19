@@ -27,8 +27,8 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
-        if(i>=mapStart){
-            const auto& target=specs[i-mapStart];
+        if(routeId(i)){
+            const auto& target=specs[dialFor(i)];
             char name[64],symbol[64];
             snprintf(name,sizeof name,"%s CC",target.name);
             snprintf(symbol,sizeof symbol,"%s_cc",target.symbol);
@@ -39,16 +39,16 @@ public:
         }
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
-        p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        p.hints=outputId(i) ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
         if (discrete(i)) {
-            const unsigned choices=i==Division?std::size(divisions):std::size(profiles);
+            const unsigned choices=i==Division?std::size(divisions):i==Inertia?std::size(methods):std::size(profiles);
             p.hints|=kParameterIsInteger;
             auto* items=new ParameterEnumerationValue[choices];
             p.enumValues.values=items;
             p.enumValues.count=choices;
             p.enumValues.restrictedMode=true;
             for (unsigned k=0; k<choices; ++k) {
-                items[k].value=float(k); items[k].label=i==Division?divisions[k]:profiles[k].name;
+                items[k].value=float(k); items[k].label=i==Division?divisions[k]:i==Inertia?methods[k]:profiles[k].name;
             }
         }
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;

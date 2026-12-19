@@ -25,6 +25,19 @@ MIDI **35**, CC120 and CC123 clear all sound. 70 and 82 are aliases for the left
 
 Click a body to shake it, a handle or metal cap to tap, or an exposed net to play the return. Right-click to catch. Drag to orbit and scroll to zoom. Turn off **Motion** for a still model or **3D** for [two large playable pads](Screenshots/Pads.png). The keyboard shows note names, octaves and typing shortcuts. MIDI 60 is C4. Drag the keys or scroll bar sideways, use the wheel, or click a numbered slot to reveal its notes. Click the articulation arrows to choose a gesture and its name to play it. Hold an on-screen roll key for more than 105 ms to start rolling. A quick tap on that key plays a double.
 
+## Play the stop
+
+**Classic** opens with the original sound. Choose **Inertia** above the models to play the stop of a stroke. Try the **Rawhide** pair, switch Variation off and set left Brake to 0% and right Brake to 100%. Play **Q W A S** as four eighths, then swap the settings and repeat. Listen for the timing of the accent. For a controlled comparison, use only Q with the same velocity at both settings.
+
+- **Brake** controls how sharply the hand slows down on the next Push or Pull. A gradual stop spreads the landings. An abrupt stop keeps the hand moving longer before it slows. A quick reversal can meet grains still in flight.
+- **Travel** sets the distance. **Grip** damps the ringing sound live. **Catch** silences one hand and leaves the room to decay.
+- The cutaway shows a slowed replay of the grain motion. The caption and white indicator show the Brake used on that stroke. The knobs retain the panel settings. Toggle **Motion** to hide the replay in either view.
+- Only Maraca Large and Maraca Medium use Inertia. A mixed pair can use it on one hand. Other profiles and gestures, including held rolls and both halves of a Double, retain their Classic behavior.
+
+### MIDI example
+
+Enable Inertia in the panel or automate its host parameter. At 120 BPM, send CC22 at 0 and CC23 at 127 before beat 1. Play 36, 37, 44, 45 on successive eighths at velocity 90. Swap the two CC values before beat 3, then repeat those notes. Controllers on any channel reach the same pair. Existing custom assignments take priority over the factory routes. CC121 clears temporary overrides.
+
 ## Choose the pair
 
 Use the arrows beside the pair name or click the name to choose a pair. Each numbered slot shows its instrument abbreviation. Click either hand's profile name above the models to open the [profile list](Screenshots/Profiles.png). Times on the list describe measured stroke widths in the reference performances. Travel, velocity, fill and the gesture change the sounding duration.
@@ -61,13 +74,14 @@ To regenerate it from a local build, run `python3 Demos/compare.py bin/Semilla.v
 
 Drag a knob vertically or click its number to type a value. Enter applies the change and Escape cancels it. Roll rate accepts divisions such as **1/16**, **8T** and **32**. Right-click a knob to reset it.
 
-Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means unassigned. Delete restores the factory route if available. The host can save all 18 sound parameters and the CC assignments. The standalone accepts mouse and computer keyboard input.
+Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means unassigned. Delete restores the factory route if available. The host can save all 21 sound parameters and the CC assignments. The standalone accepts mouse and computer keyboard input.
 
 | Control | What to listen for |
 | --- | --- |
 | Pitch and Fill per hand | Shift resonances up or down seven semitones. Higher fill increases collision density and shortens free travel. Zero gives a sparse fill. |
 | Pan and Level per hand | Position or mute a hand before the room send. |
 | Travel · CC20 | Increase flight time, sweep length and double spacing on the next gesture. |
+| Left Brake · CC22 and Right Brake · CC23 | In Inertia mode, 0 selects gradual braking and 127 selects abrupt braking. Both knobs default to 50%. |
 | Hardness · CC21 | Change the balance of low and high modes during a stroke. |
 | Rebound | Change energy retained through successive impacts. |
 | Grip · CC1 | Add damping during a stroke. Try raising the wheel during a sweep. |

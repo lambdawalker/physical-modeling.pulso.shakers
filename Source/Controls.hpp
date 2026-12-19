@@ -21,7 +21,8 @@ enum ParameterId {
     Travel, Hardness, Bounce, Grip, Variation, Division, Room, Master,
     ModelA, ModelB, count, HitA=count, HitB,
     // Keep existing parameter and output indices stable on host recall.
-    mapStart, total=mapStart+ModelA
+    mapStart, Inertia=mapStart+ModelA, BrakeA, BrakeB, BrakeMapA, BrakeMapB,
+    TraceA, TraceB, total
 };
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
@@ -30,7 +31,18 @@ struct Spec {
     float lo, hi, initial;
 };
 constexpr float lastProfile=std::size(profiles)-1;
-constexpr Spec specs[]={
+// The original 18 inputs, two movement outputs and 16 routing slots stay put.
+static_assert(count==18 && HitA==18 && mapStart==20 && Inertia==36);
+constexpr int dials[]={PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,
+                       Travel,Hardness,Bounce,Grip,Variation,Division,Room,Master,BrakeA,BrakeB};
+constexpr bool outputId(unsigned i){return i==HitA||i==HitB||i==TraceA||i==TraceB;}
+constexpr bool routeId(unsigned i){return (i>=mapStart&&i<Inertia)||i==BrakeMapA||i==BrakeMapB;}
+constexpr int routeFor(int i){return i>=BrakeA?BrakeMapA+i-BrakeA:mapStart+i;}
+constexpr int dialFor(int i){return i>=BrakeMapA?BrakeA+i-BrakeMapA:i-mapStart;}
+constexpr bool rawhide(int id){return profiles[id].shape==Shape::Hide;}
+constexpr const char* methods[]={"Classic","Inertia"};
+constexpr auto specs=[]{
+    std::array<Spec,total> table{{
     {"Left pitch","a_pitch","st",-7,7,0},
     {"Left fill","a_fill","%",0,100,50},
     {"Left pan","a_pan","%",-100,100,-36},
@@ -51,19 +63,26 @@ constexpr Spec specs[]={
     {"Right profile","b_model","",0,lastProfile,10},
     {"Left movement","a_hit","",0,16777215,0},
     {"Right movement","b_hit","",0,16777215,0}
-};
-static_assert(std::size(specs)==mapStart && std::size(strokeNames)==strokes);
-using Routes=std::array<int,ModelA>; // Zero restores the factory route.
+    }};
+    table[Inertia]={"Inertia","inertia","",0,1,0};
+    table[BrakeA]={"Left brake","a_brake","%",0,100,50};
+    table[BrakeB]={"Right brake","b_brake","%",0,100,50};
+    table[TraceA]={"Left path","a_path","",0,16777216,0};
+    table[TraceB]={"Right path","b_path","",0,16777216,0};
+    return table;
+}();
+static_assert(std::size(strokeNames)==strokes);
+using Routes=std::array<int,total>; // Zero restores the factory route.
 inline int controller(const Routes& routes,int i){
     if(routes[i])return routes[i]-1;
-    int cc=i==Grip?1:i==Travel?20:i==Hardness?21:-1;
+    int cc=i==Grip?1:i==Travel?20:i==Hardness?21:i==BrakeA?22:i==BrakeB?23:-1;
     if(cc>=0)for(int code:routes)if(code==cc+1)return -1;
     return cc;
 }
-using Patch=std::array<float,count>;
+using Patch=std::array<float,total>;
 constexpr Patch defaults=[] {
     Patch p{};
-    for(int i=0;i<count;++i) p[i]=specs[i].initial;
+    for(int i=0;i<total;++i) p[i]=specs[i].initial;
     return p;
 }();
 struct Kit { const char* name; int left,right; float travel,hardness,bounce; };
@@ -71,9 +90,10 @@ constexpr Kit kits[]={
     {"Rawhide",9,10,50,50,45}, {"Baskets",3,4,45,60,34}, {"Cabasa",2,1,68,55,22},
     {"Studio",15,6,38,44,30}, {"Samba",7,12,52,47,52}, {"Beads",13,8,59,42,54}
 };
-constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB;}
+constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB || i==Inertia;}
 inline float clean(unsigned i,float v){
-    if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
+    if(i>=total)return 0;
+    if(routeId(i))return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
     return discrete(i)?std::round(v):v;
