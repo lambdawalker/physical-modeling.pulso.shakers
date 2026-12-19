@@ -10,6 +10,10 @@ The bin contents drive short, independently randomized streams of signed impulse
 
 [The engine](../Source/Engine.hpp) processes sample-offset events, scheduled return strokes and fractional roll intervals. It uses fixed storage, two independent random sequences per hand, the shared Common resonators, MIDI ordering, room and stereo bus layout. Ordinary CCs precede notes at equal offsets in blocks of up to 512 events. Larger blocks use host order. There is no audio allocation, file access, look-ahead, background sample service or dependency on the editor.
 
+## Player and radiation
+
+The note chooses the hand. [Two hands](../README.md#modeling-and-capture) scales that hand’s strength and changes scatter and touch. The [engine](../Source/Engine.hpp) applies a stroke’s placement and angle variation to Travel and Hardness. The grain packets then evolve within the same gesture. The microphones receive the native contributions before the room return. Choose [By instrument](../README.md#semilla-multi-routing) to listen to one hand at a time.
+
 ## Inertia on Rawhide
 
 The optional [motion model](../Source/Inertia.hpp) replaces the Classic landing generator for explicit Push and Pull notes on Maraca Large and Medium. The note starts at the beginning of braking. The sign chooses the moving wall. Entry speed depends on velocity, distance depends on realized Travel and Brake sets the shape. The controller is captured at note-on. Grip and Hardness stay live. Neither a note-off nor a later Brake change redirects an existing stroke.

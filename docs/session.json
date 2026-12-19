@@ -1,0 +1,22 @@
+{
+  "title": "Catch the last grains",
+  "keys": "Q A W S E S Q F",
+  "phrase": "Select Rawhide and play MIDI 36, 44, 37, 45, 38, 45, 36, 47. Hold U (42) for a left roll, then release to hear the last impacts settle.",
+  "stop": "Use I (43) or K (51) to catch one hand. Space or MIDI 35 stops both hands and clears the room.",
+  "alt": "Semilla in Inertia mode showing grain cutaways and the Brake controls",
+  "steps": [
+    [
+      "Shape the stop",
+      "Choose Inertia on Rawhide. Play Q with left Brake at 0%, then 100%. Keep Travel fixed. Listen for when the accent arrives."
+    ],
+    [
+      "Keep the hands distinct",
+      "Enable Two hands in Player. Reduce left strength and compare 36 with 44. The note still chooses the hand. There is no automatic alternation."
+    ],
+    [
+      "Change the contact",
+      "Adjust Contact to change the impact of the grain bed. Use Grip during a tail to damp the shell. Inertia affects pushes and pulls on Maraca Large and Medium."
+    ]
+  ],
+  "pairs": "The left hand uses pair 1 and the right uses pair 2. Both use one mic setup."
+}
