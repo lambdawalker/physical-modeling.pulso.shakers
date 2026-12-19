@@ -46,8 +46,8 @@ class Editor final : public UI {
         if(panel.studioPanel.drag<0)endStudio();
     }
     void parameterChanged(uint32_t i,float v) override {
-        if(i>=total){
-            panel.studioPanel.values.set(i-total,v);panel.cameraChanged();
+        if(studioId(i)){
+            panel.studioPanel.values.set(i-studioStart,v);panel.cameraChanged();
             panel.dirty=true;repaint();return;
         }
         panel.feedback(i,v);

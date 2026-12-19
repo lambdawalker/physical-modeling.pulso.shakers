@@ -21,7 +21,7 @@ class Draw {
     Clock::time_point now=Clock::now();
     static constexpr double pi=std::numbers::pi;
     static constexpr unsigned bg=theme::backgroundColor, well=theme::well, edge=theme::edge, ink=theme::paper,
-        muted=theme::muted, mint=theme::teal, amber=theme::amber, accents[]={amber,mint};
+        muted=theme::muted, mint=theme::teal, amber=theme::amber, accents[]={mint,amber};
 #ifdef SEMILLA_PORTABLE_UI
     void text(double x,double y,const char* s,int size,unsigned rgb,int align=0,bool bold=false,double alpha=1) {
         c.label(x,y,s,size,rgb,align,bold,alpha);
@@ -149,31 +149,48 @@ class Draw {
             text(r.x+r.w-12,r.cy()+5,size,12,selected?bg:muted,2);
         }
     }
+    void grains(int d,double x,double y,double radius) {
+        const auto& p=panel.previews[d];
+        if(p.alpha<=0 || !p.grains.active())return;
+        disc(x,y,radius,accents[d],.48*p.alpha);
+        disc(x,y,radius-1.5,well,.88*p.alpha);
+        for(int i=0;i<p.grains.count();++i) {
+            const double band=(std::fmod(.73+i*.38196601125,1.)-.5)*1.54;
+            const double along=std::sqrt(1-band*band)*radius*.82;
+            const double direction=d?-1:1;
+            double v=y+band*radius;
+            double u=x+direction*(2*p.grains.location(i)-1)*along;
+            double from=x+direction*(2*p.tail[i]-1)*along;
+            line(from,v,u,v,accents[d],2,.55*p.alpha);
+            disc(u,v,1.8,i%3?ink:accents[d],p.alpha);
+        }
+    }
     void stage() {
         g.frame({16,74,628,436},well,12);
         const auto& pose=panel.pose;
         for(int d=0;d<2;++d){
             auto r=profileBox(d);
-            g.frame(r,theme::surface,6,d==panel.selected?mint:edge);
+            g.frame(r,theme::surface,6,d==panel.selected?accents[d]:edge);
             text(r.x+12,r.cy()+4,d?"RIGHT":"LEFT",12,accents[d],0,true);
             g.center(r,profiles[int(panel.values[ModelA+d])].name,ink,pm::ui::bold);
-            g.right(r.x+r.w-12,r.cy()+4,"v",mint);
+            g.right(r.x+r.w-12,r.cy()+4,"v",accents[d]);
         }
         const char* names[]={"3D","Motion","−","+","Reset view"};
+        for(int i=0;i<2;++i)g.button(method(i),methods[i],int(panel.values[Inertia])==i);
         for(int i=0;i<int(std::size(views));++i) {
-            if(i && !pose.threeD) break;
+            if(i>1 && !pose.threeD) break;
             auto r=views[i];
             bool on=i==0?pose.threeD:i==1 && pose.motion;
             g.button(r,names[i],on);
         }
+        panel.animate(now);
         if(pose.threeD) {
             for(int i=-13;i<=13;++i) for(int j=-5;j<=5;++j)
                 disc(viewport.cx()+21*i,viewport.cy()+21*j,.92,edge,.54);
-            panel.animate(now);
             for(int d=0;d<2;++d) {
                 auto f=panel.flashes[d];
                 double active=f.intensity(now,.32);
-                if(pose.motion && active>0 && f.stroke()!=Catch) {
+                if(pose.motion && active>0 && f.stroke()!=Catch && !panel.values[TraceA+d]) {
                     double x=viewport.cx()+(d?1:-1)*pose.zoom*114;
                     for(int i=0;i<3;++i) {
                         double y=viewport.cy()-21+17*i;
@@ -183,16 +200,21 @@ class Draw {
                 }
             }
             panel.scene.paint(c);
+            for(int d=0;d<2;++d)if(panel.previews[d].alpha>0){
+                double x,y,r;
+                if(panel.scene.body(d,x,y,r))grains(d,x,y,r);
+            }
         } else {
             for(int d=0;d<2;++d) {
                 auto r=flatPad(d);
                 bool hit=panel.flashes[d].intensity(now,.16)>0;
                 box(r,hit?accents[d]:well,12);
-                for(int i=-3;i<=3;++i) {
+                if(!panel.previews[d].grains.active() || panel.previews[d].alpha<=0)for(int i=-3;i<=3;++i) {
                     int x=r.cx()+i*12;
                     double h=6+16*std::abs(std::cos(i*2.3));
                     line(x,r.y+54-h,x,r.y+54+h,hit?bg:accents[d],6);
                 }
+                grains(d,r.cx(),r.y+54,38);
                 text(r.cx(),r.y+112,profiles[int(panel.values[ModelA+d])].name,19,hit?bg:ink,1,true);
                 text(r.cx(),r.y+139,d?"A    Right hand":"Q    Left hand",14,hit?bg:muted,1);
             }
@@ -204,8 +226,21 @@ class Draw {
         if(n>=0) {
             char msg[104];
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
+            if(a>0 && panel.values[TraceA+d]){
+                auto trace=MotionTrace::decode(unsigned(panel.values[TraceA+d]));
+                snprintf(msg,sizeof msg,"%s    /    %s    ·    Brake %.0f%%",
+                         parts[d],strokeNames[f.key()],100*trace.brake);
+            }
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
-        } else text(viewport.cx(),449,"Click to shake    ·    Hold U or J to roll",15,ink,1,true);
+        } else {
+            const char* hint="Click to shake    ·    Hold U or J to roll";
+            if(panel.values[Inertia]){
+                hint=panel.enabled(BrakeA)||panel.enabled(BrakeB)
+                    ?"Brake    ·    0% gradual    /    100% abrupt    ·    Push or Pull"
+                    :"Choose Maraca Large or Medium to use Inertia";
+            }
+            text(viewport.cx(),449,hint,15,ink,1,true);
+        }
         text(viewport.cx(),482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
             : "Right-click to catch    ·    Drag the keyboard to scroll",13,muted,1);
     }
@@ -216,19 +251,32 @@ class Draw {
         for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
         for(int d=0;d<2;++d){
             int y=119+d*108;
-            text(674,y,d?"02":"01",13,d==panel.selected?mint:muted,0,true);
-            text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?mint:muted,0,true);
+            text(674,y,d?"02":"01",13,d==panel.selected?accents[d]:muted,0,true);
+            text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?accents[d]:muted,0,true);
         }
-        for(int i=0;i<ModelA;++i){
-
+        for(int i:dials){
+            if(i>=BrakeA && !panel.values[Inertia])continue;
             int var=depthId(i);
-            if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
-            auto dial=control(i);
+            if(var>=0&&panel.enabled(i))
+                control(i,true,panel.values[Inertia]).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.assignedCC(var));
+            auto dial=control(i,false,panel.values[Inertia]);
             auto s=specs[i];
             auto value=panel.values[i];
-            text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
-            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i),
-                       amber);
+            bool brake=i==BrakeA||i==BrakeB;
+            bool enabled=panel.enabled(i);
+            text(dial.knob.cx(),dial.cc.y-5,brake?"Brake":names[i<8?i%4:i-4],12,enabled?ink:muted,1,true);
+            if(!enabled) {
+                g.center(dial.cc,"--",muted,pm::ui::mono);
+                disc(dial.knob.cx(),dial.knob.cy(),19,edge);
+                disc(dial.knob.cx(),dial.knob.cy(),17,well);
+                g.center(dial.value,"Classic",muted);
+                continue;
+            }
+            double played=-1;
+            if(brake && panel.values[TraceA+i-BrakeA] && panel.flashes[i-BrakeA].intensity(now,1.)>0)
+                played=MotionTrace::decode(unsigned(panel.values[TraceA+i-BrakeA])).brake;
+            dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),panel.assignedCC(i),
+                       amber,played);
             if(i==Division){
                 box(dial.value,theme::surface);
                 if(panel.input.editing(i,pm::ui::Entry::Value))

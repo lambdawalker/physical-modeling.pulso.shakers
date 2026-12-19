@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
 #include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Rattle.hpp"
@@ -15,16 +14,18 @@ class Engine {
     pm::play::Controls displacement;
     pm::play::Book book()const{return Executions::book(executionData.data(),2);}
     pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::LiveDepths<BrakeDepths> brakeDepths;
+    pm::dsp::Performance brakeRng[2];
     pm::dsp::Offsets<Depths,count> offset[2];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
 
     Rattle voices[2];
     pm::dsp::Room room;
-    std::array<double,count> current{};
+    std::array<double,total> current{};
     Patch target{};
     double rate=0, smooth=0, interval=0;
     unsigned clock=0, serial=0;
-    float hits[2]{};
+    float hits[2]{}, traces[2]{};
     Routes routes{},overrides{};
     double beatSamples=0;
     void configure() {
@@ -33,9 +34,10 @@ class Engine {
     }
     void resetSound() {
         studio.clear();studio.prepareAll(rate);
-        for(int d=0;d<2;++d)offset[d].reset(d);
         for(int d=0;d<2;++d) {
-            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=0;
+            offset[d].reset(d);
+            brakeRng[d].seed(0x62726b,d);
+            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=traces[d]=0;
         }
         room={};
         room.setup(rate,1);
@@ -44,7 +46,7 @@ class Engine {
     }
     pm::play::Route played[2]{},rollProfile[2]{};
     int sourceChannel[2]{};
-    void excite(int d,int s,double speed,bool roll=false) {
+    void excite(int d,int s,double speed,bool roll=false,bool direct=false) {
         offset[d].begin(target,specs,depths.active);
         if(played[d].assigned()){
             auto p=displacement.strike(book(),played[d],sourceChannel[d],offset[d].rng);
@@ -55,8 +57,14 @@ class Engine {
             delta[Bounce]=p[pm::play::Release]-target[Bounce];
         }
         auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
+        double brake=-1.;
+        if(direct && patch[Inertia] && rawhide(voices[d].profile()) && (s==Push||s==Pull)){
+            const float depth=brakeDepths.active[depthId(BrakeA+d)];
+            brake=brakeRng[d].apply(target[BrakeA+d],0,100,depth)*.01;
+        }
         double span=voices[d].strike(s,speed,hit(4*d+1),
-                 hit(Travel),hit(Bounce),target[Variation]*.01);
+                 hit(Travel),hit(Bounce),target[Variation]*.01,brake);
+        traces[d]=float(voices[d].lastPath());
         studio.emit(d,pm::acoustic::shaker(d,s==Pull,hit(Travel)));
         // One exact 24-bit UI value carries a sequence, held-roll flag,
         // flight time, velocity and the actual direction of contact.
@@ -65,7 +73,7 @@ class Engine {
     }
     // MIDI overrides are temporary. The host patch stays in display units.
     void updateOverrides(){
-        for(int i=0;i<ModelA;++i){
+        for(int i:dials){
             const auto& s=specs[i];
             target[i]=overrides[i]?clean(i,s.lo+(overrides[i]-1)*((s.hi-s.lo)/127.f)):patch[i];
         }
@@ -80,15 +88,17 @@ class Engine {
         if(key>127 || value>127) return;
         if(status==0xb0) {
             displacement.receive(book().mode(),channel,key,value);
-            if(depths.control(key,value))return;
+            if(depths.control(key,value)||brakeDepths.control(key,value))return;
             if(key==121)overrides.fill(0);
             else if(key==120||key==123){resetSound();return;}
             else {
                 if(key>=120)return;
-                int i=0;
-                while(i<ModelA&&controller(routes,i)!=key)++i;
-                if(i==ModelA)return;
-                overrides[i]=value+1;
+                for(int i:dials)if(controller(routes,i)==key){
+                    overrides[i]=value+1;
+                    updateOverrides();
+                    return;
+                }
+                return;
             }
             updateOverrides();
             return;
@@ -113,7 +123,7 @@ class Engine {
             v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
             s=Push;
         }
-        excite(d,s,speed,roll);
+        excite(d,s,speed,roll,!roll);
     }
     static float limit(double x) {
         double a=std::abs(x);
@@ -123,29 +133,44 @@ public:
     pm::dsp::studio::Rack<2> studio{.85,.57,2.1};
     Patch patch=defaults;
     float get(unsigned i) const {
-        if(i>=Executions::first)return i<total?executionData[i]:0;
-        if(i>=depthStart)return i<total?depths.patch[i]:0;
-        if(i>=mapStart)return i<total?routes[i-mapStart]:0;
-        return i<count?patch[i]:hits[i-count];
+        if(i>=total||studioId(i))return 0;
+        if(i>=BrakeDepths::first)return brakeDepths.patch[i];
+        if(executionId(i))return executionData[i];
+        if(depthField(i))return depths.patch[i];
+        if(routeId(i))return routes[dialFor(i)];
+        if(i==HitA||i==HitB)return hits[i-HitA];
+        if(i==TraceA||i==TraceB)return traces[i-TraceA];
+        return patch[i];
     }
     void set(unsigned i,float value) {
-        if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
-        if(i>=depthStart){depths.set(i,value);return;}
-        if(i>=mapStart&&i<total){
+        if(i>=total||studioId(i)||outputId(i))return;
+        if(executionId(i)){executionData[i]=Executions::clean(i,value);return;}
+        if(depthField(i)){
+            value=clean(i,value);
+            if(!isDepth(i)&&value>0&&get(i)!=value)
+                for(int j:dials)if(controller(routes,j)==int(value)-1)overrides[j]=0;
+            if(i>=BrakeDepths::first)brakeDepths.set(i,value);
+            else depths.set(i,value);
+            return;
+        }
+        if(routeId(i)){
             int code=int(clean(i,value));
-            if(routes[i-mapStart]!=code){
+            if(routes[dialFor(i)]!=code){
                 auto previous=routes;
-                routes[i-mapStart]=code;
-                for(int j=0;j<ModelA;++j)if(controller(previous,j)!=controller(routes,j))overrides[j]=0;
+                routes[dialFor(i)]=code;
+                for(int j:dials)if(controller(previous,j)!=controller(routes,j))overrides[j]=0;
             }
             return;
         }
-        if(i>=count) return;
-        patch[i]=clean(i,value);
-        if(i<ModelA)overrides[i]=0;
+        value=clean(i,value);
+        if(patch[i]==value)return;
+        if(i==ModelA || i==ModelB)
+            hits[i-ModelA]=traces[i-ModelA]=0;
+        patch[i]=value;
+        overrides[i]=0;
     }
     std::atomic<unsigned> uiCommand{0};
-    void activate() {displacement.reset();depths.reset();rate=0;}
+    void activate() {displacement.reset();depths.reset();brakeDepths.reset();rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}
     template<class Midi>
     void render(float** outputs,unsigned frames,const Midi* events,unsigned size,

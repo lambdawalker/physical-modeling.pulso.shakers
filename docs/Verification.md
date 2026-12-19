@@ -1,4 +1,20 @@
-# Semilla 1.0.0 verification
+# Semilla verification
+
+## Rawhide Inertia
+
+The [engine tests](../Source/tests/engine.cpp) sweep all 128 Brake values at velocity 90 and CC20 = 64. Every stop covers the same distance in 40 ms. For Maraca Large at 50% Fill the interval containing the central 80% of first-impact energy was 8.5 ms at CC22 = 0 and 5.0 ms at CC22 = 127. The calculation excludes rebounds. This measures simulated contacts. A blind listening comparison remains open.
+
+The original Inertia branch predates the execution profiles and recording controls. Its local Linux checks included rapid reversals, controller reassignment and reset, grip, individual Catch, panic, rolls, unaffected profiles and sample-identical multi-output playback across block sizes from 1 to 4096. Both VST3s matched their reference engine with zero sample error at 44.1, 48 and 96 kHz in both modes. The 8192-frame processor check allows time for the late room reflections. The standalone passed its dummy audio and video check. The [portable editor test](../Source/tests/portable.cpp) covers the new controls and both visualizations.
+
+That branch’s compatibility comparison against [4701107](https://github.com/lambdawalker/physical-modeling.pulso.shakers/commit/47011073e3d682a506d186633c525239b42409ae) matched six channels of Classic output byte for byte across all 16 profiles at 44.1, 48 and 96 kHz. A Linux VST3 test host loaded state from the earlier stereo plug-in in a fresh instance and reproduced the original audio. It also saved and restored a new Inertia patch and matched MIDI and panel settings across block sizes.
+
+### Integration with the studio and execution profiles
+
+The integrated engine preserves IDs 0–982 and appends the motion controls, feedback and Brake variation parameters. A local comparison against [4b775e1](https://github.com/lambdawalker/physical-modeling.pulso.shakers/commit/4b775e12f35c5d049f06055cf0c9bb312c72d393) matched all six Classic output channels byte for byte for 16 profile pairs at 44.1, 48 and 96 kHz. The comparison included a reassigned key, controller movement, variation and studio processing.
+
+The engine tests also send a custom key to the right-hand Pull, check that its execution supplies Travel and verify independent Brake variation and CC121 reset. The portable editor test covers direct entry on both rings, reassignment across controller types and disabling the Brake controls for incompatible models.
+
+## Original 1.0.0 checks
 
 These checks cover local Linux builds and [the installable packages](https://github.com/lambdawalker/physical-modeling.pulso.shakers/actions/runs/50400212569). The [demo](../Demos/Seeds.wav) was rendered by the stereo plug-in from the supplied [MIDI performance](../Demos/Seeds.mid). The [profile comparison](../Demos/Profiles.wav) also came from the installed stereo VST3. Each two-second segment had a distinct output. The note numbers in the [guide](../README.md#play) also work with the editor closed.
 

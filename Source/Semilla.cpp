@@ -7,12 +7,11 @@ START_NAMESPACE_DISTRHO
 using namespace semilla;
 class Semilla final : public Plugin {
     static constexpr unsigned fxCount=pm::dsp::studio::count;
-    static constexpr unsigned fxStart=total;
     Engine engine;
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Semilla(): Plugin(fxStart+fxCount+pm::dsp::studio::extension(1),0,0) {}
+    Semilla(): Plugin(total,0,0) {}
     void setState(const char* key,const char*) override {
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
     }
@@ -33,17 +32,19 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
-        if(i>=fxStart){
+        if(studioId(i)){
             auto& control=p;
-            unsigned field=i-fxStart;
+            unsigned field=i-studioStart;
 #include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
             return;
         }
-        auto& executionParam=p;
+        if(executionId(i)){
+            auto& executionParam=p;
 #include <pm/play/parameter.inc>
-        if(i>=depthStart){
-            int field=Depths::source(i);
-            bool map=Depths::mapping(i);
+        }
+        if(depthField(i)){
+            int field=depthSource(i);
+            bool map=!isDepth(i);
             char name[80],symbol[64];
             const char* label=specs[field].name;
             snprintf(name,sizeof name,"%s variation%s",label,map?" CC":"");
@@ -54,8 +55,8 @@ public:
             p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
             return;
         }
-        if(i>=mapStart){
-            const auto& target=specs[i-mapStart];
+        if(routeId(i)){
+            const auto& target=specs[dialFor(i)];
             char name[64],symbol[64];
             snprintf(name,sizeof name,"%s CC",target.name);
             snprintf(symbol,sizeof symbol,"%s_cc",target.symbol);
@@ -66,25 +67,25 @@ public:
         }
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
-        p.hints=i>=count ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        p.hints=outputId(i) ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
         if (discrete(i)) {
-            const unsigned choices=i==Division?std::size(divisions):std::size(profiles);
+            const unsigned choices=i==Division?std::size(divisions):i==Inertia?std::size(methods):std::size(profiles);
             p.hints|=kParameterIsInteger;
             auto* items=new ParameterEnumerationValue[choices];
             p.enumValues.values=items;
             p.enumValues.count=choices;
             p.enumValues.restrictedMode=true;
             for (unsigned k=0; k<choices; ++k) {
-                items[k].value=float(k); items[k].label=i==Division?divisions[k]:profiles[k].name;
+                items[k].value=float(k); items[k].label=i==Division?divisions[k]:i==Inertia?methods[k]:profiles[k].name;
             }
         }
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
-        if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
+        if(studioId(i))return engine.studio.get(i-studioStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
-        if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
+        if(studioId(i)){engine.studio.set(i-studioStart,v,fxCount);return;}
         engine.set(i,v); }
     void activate() override { running=false; engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {

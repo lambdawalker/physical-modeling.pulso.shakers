@@ -27,6 +27,13 @@ independent hands. Choose either profile name to mix the 16 instruments.
 Click on a body, tap a handle or play the pads. Drag the scene to turn it,
 scroll to zoom, or disable 3D for two large pads. Right-click to catch.
 
+Choose Inertia above the models for Maraca Large or Medium. Set Humanize
+and the variation rings to 0%. Set left Brake to 0% and right Brake to 100%.
+Play Q W A S. Each Brake ring varies only that hand on each push or pull.
+Swap the settings and repeat. Brake shapes the next push or pull. Grip
+damps a stroke already ringing. Catch stops one hand. Choose Classic to
+restore the original sound. Motion shows a slowed cutaway in either view.
+
 Gesture      Left        Right
 Push         Q    36      A    44
 Pull         W    37      S    45
@@ -43,10 +50,10 @@ Space or MIDI 35 clears both hands and the room. Drag the piano to scroll.
 Drag the knobs vertically or click a number to type. Enter applies it.
 Escape cancels. A right-click resets a knob. Set the ring to zero to disable variation.
 
-In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. Use CC121
-to return to the panel values. Semilla Multi sends the dry left hand to
-outputs 1-2, dry right to 3-4 and stereo room to 5-6. Use regular Semilla
-for the stereo mix.
+In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. CC22 and
+CC23 set left and right Brake. CC121 restores panel control.
+Semilla Multi sends the dry left hand to outputs 1-2, dry right to 3-4
+and stereo room to 5-6. Use regular Semilla for the stereo mix.
 
 MICROPHONES, EFFECTS AND 3D NAVIGATION
 

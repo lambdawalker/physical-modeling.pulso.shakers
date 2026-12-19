@@ -19,13 +19,13 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))]{}, hits[2]{};
+    std::atomic<float> controls[total]{}, hits[2]{}, traces[2]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
     Audio() {
-        for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)controls[total+j]=engine.studio.get(j);
-        for (int i=0; i<count; ++i) controls[i]=defaults[i];
+        for(int i=0;i<total;++i)
+            controls[i]=studioId(i)?engine.studio.get(i-studioStart):defaults[i];
     }
     void play(int note) {
         if (note<0) return;
@@ -40,9 +40,10 @@ struct Audio {
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
-        for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
-        for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)a.engine.studio.set(j,a.controls[total+j].load());
-        for(int i=mapStart;i<total;++i)a.engine.set(i,a.controls[i].load());
+        for(int i=0;i<total;++i){
+            if(studioId(i))a.engine.studio.set(i-studioStart,a.controls[i].load());
+            else if(!outputId(i))a.engine.set(i,a.controls[i].load());
+        }
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
@@ -56,7 +57,10 @@ struct Audio {
             n=0;
             for (int i=0; i<frames; ++i) { *dst++=l[i]; *dst++=r[i]; }
         }
-        for (int i=0; i<2; ++i) a.hits[i]=a.engine.get(count+i);
+        for (int i=0; i<2; ++i) {
+            a.traces[i]=a.engine.get(TraceA+i);
+            a.hits[i]=a.engine.get(HitA+i);
+        }
     }
 };
 int error() {
@@ -86,8 +90,8 @@ int main(int argc,char** argv) {
     Portable output;
 #endif
     auto write=[&](int i,float value) {
-        if(i>=total){
-            p.studioPanel.values.set(i-total,value);p.cameraChanged();audio->controls[i]=p.studioPanel.values.get(i-total);
+        if(studioId(i)){
+            p.studioPanel.values.set(i-studioStart,value);p.cameraChanged();audio->controls[i]=p.studioPanel.values.get(i-studioStart);
             p.dirty=true;return;
         }
         p.feedback(i,value);
@@ -155,7 +159,10 @@ int main(int argc,char** argv) {
             }
         }
         audio->play(p.hold(Clock::now()));
-        for (unsigned i=0; i<2; ++i) p.feedback(count+i,audio->hits[i].load());
+        for (unsigned i=0; i<2; ++i) {
+            p.feedback(HitA+i,audio->hits[i].load());
+            p.feedback(TraceA+i,audio->traces[i].load());
+        }
         if (p.dirty) {
             screen=SDL_GetWindowSurface(window);
             if (!screen) return error();
