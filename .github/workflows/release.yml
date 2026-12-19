@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   packages:
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@366592d3ccdf2d6d7dc1327dd03fc67b970436e0
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@68cf63bbfad00dfe9115219c484a75ed1593ec81
     with:
       product: Semilla
       slug: semilla
