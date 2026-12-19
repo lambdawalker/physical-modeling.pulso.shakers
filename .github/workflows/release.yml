@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: lambdawalker/physical-modeling.pulso
-          ref: 8c65b3f329c21f4c659fd107e75c68036fe5c345
+          ref: 35df96b5ad725dacd93f6cc773d0e75e34f02b60
           path: .pulso-tools
           sparse-checkout: tools
           persist-credentials: false
