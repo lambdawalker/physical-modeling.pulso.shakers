@@ -33,7 +33,8 @@ class Scene {
             return v;
         };
         const auto& t=mesh.triangles;
-        for (size_t i=0;i<t.size();i+=3) {
+        for(int overlay=0;overlay<2;overlay++)for (size_t i=0;i<t.size();i+=3) {
+            if(((t[i].color>>24)==48)!=overlay)continue;
             auto a=toScreen(t[i]),b=toScreen(t[i+1]),c=toScreen(t[i+2]);
             float det=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
             if (std::abs(det)<.0001f) continue;
@@ -49,12 +50,12 @@ class Scene {
                 float z=a.z+(b.z-a.z)*u+(c.z-a.z)*v;
                 int index=y*w+x;
                 if (z>=depth[index]) continue;
-                depth[index]=z;
+                if(!overlay)depth[index]=z;
                 uint32_t argb=255;
                 for (int k=0;k<24;k+=8)
                     argb=(argb<<8)|unsigned(((a.color>>k)&255)*(1-u-v)+
                                               ((b.color>>k)&255)*u+((c.color>>k)&255)*v);
-                pixels[index]=argb;
+                pixels[index]=overlay?pm::ui::blendPattern(pixels[index],argb):argb;
             }
         }
         dirty=false;

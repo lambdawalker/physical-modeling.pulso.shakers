@@ -16,7 +16,7 @@ Open **Mic + FX** in the upper left of the viewport. The two microphones share o
 
 Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
 
-Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In either split mode, listen to the Room output for the returns. The new controls are available for host automation.
 
 In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
 
@@ -161,7 +161,7 @@ Choose a successful [build](https://github.com/lambdawalker/physical-modeling.pu
 - **Windows x64** — Setup includes the app and both VST3s. Select the plug-in path your host scans. The portable ZIP contains only the app.
 - **macOS** — Open **Install Semilla** from the DMG to install both VST3s and the app. The universal ZIP contains the standalone for Intel and Apple silicon. The app is ad-hoc signed. See [verification](docs/Verification.md) for the targets actually tested.
 
-Choose **Semilla** for the full stereo mix. **Semilla Multi** provides three stereo outputs. Enable all three in the host to hear the dry left hand on 1–2, dry right hand on 3–4 and room on 5–6.
+Choose **Semilla** for the full stereo mix. **Semilla Multi** uses three stereo outputs in By instrument mode. Enable all three in the host to hear the dry left hand on 1–2, dry right hand on 3–4 and room on 5–6.
 
 ## Build
 
@@ -186,3 +186,11 @@ Source/standalone/out/Semilla
 For portable builds export `DEPS` pointing to a fresh external directory and use `Source/standalone/setup.sh` followed by `scripts/build.sh`. Setup uses uv and downloads toolchains. The portable path embeds the fonts and uses Common's software surface. After that build, run `packaging/linux-windows.sh` on Linux with NSIS and dpkg-deb. The [workflow](.github/workflows/release.yml) pins the same Common revision as the product. Its macOS job uses the native runner. Only version tags invoke release publishing.
 
 For hosted checks install Pedalboard, mido and NumPy. Run `python3 Source/tests/host.py bin/Semilla.vst3`. Append `--demo` to regenerate the original phrase and its bounce in `Demos/`. Reference measurements are optional and separate from building or playing the instrument.
+
+## Modeling and capture
+
+Open **Model + I/O** next to **Mic + FX**. The original grain flight, shell and grip states continue through each gesture. No additional sympathetic, persistence, damper or automatic alternation layer is applied. Hands retain their explicit assignments.
+
+**Semilla Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
+
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/bae2f94de1e07d643bd9c2408ab6ec8517ee1a11/docs/Modeling.md).

@@ -42,7 +42,7 @@ void check(const char* path, bool multi) {
                                            reinterpret_cast<void**>(&component))==0);
     assert((*component)->base.initialize(component,nullptr)==0);
     auto& comp=(*component)->comp;
-    int buses=multi ? 3 : 1;
+    int buses=multi ? 5 : 1;
     assert(comp.get_bus_count(component,V3_AUDIO,V3_OUTPUT)==buses);
     assert(comp.get_bus_count(component,V3_EVENT,V3_INPUT)==1);
     assert(comp.get_bus_count(component,V3_AUDIO,V3_INPUT)==0);
@@ -52,7 +52,7 @@ void check(const char* path, bool multi) {
         assert(bus.channel_count==2);
         std::string name;
         for (auto c:bus.bus_name) { if (!c) break; name+=char(c); }
-        if (multi) assert(name==(i==2 ? "Room" : parts[i]));
+        if (multi) assert(name==(i>2 ? (i==3 ? "Mic_B_1" : "Mic_B_2") : i==2 ? "Room" : parts[i]));
         assert(comp.activate_bus(component,V3_AUDIO,V3_OUTPUT,i,1)==0);
     }
     assert(comp.activate_bus(component,V3_EVENT,V3_INPUT,0,1)==0);
@@ -71,9 +71,9 @@ void check(const char* path, bool multi) {
         return 0;
     };
     v3_event_list_cpp* list=&events;
-    float audio[6][frames],expected[6][frames];
-    float* channels[6],*reference[6];
-    v3_audio_bus_buffers buffers[3]{};
+    float audio[10][frames],expected[10][frames]{};
+    float* channels[10],*reference[10];
+    v3_audio_bus_buffers buffers[5]{};
     for (int i=0; i<buses*2; ++i) {
         channels[i]=audio[i]; reference[i]=expected[i];
         buffers[i/2].num_channels=2;
@@ -115,10 +115,11 @@ void check(const char* path, bool multi) {
             for (auto& channel:audio) std::fill_n(channel,frames,123.f);
             assert(proc.process(processor,&block)==0);
             Engine engine;
+            engine.studio.options.setup(pm::model::grain,0,multi);
             engine.set(Inertia,inertia);
             Event performance[]={{317,3,{0xb0,22,0}},{317,3,{0xb0,23,127}},
                                  {317,3,{0x90,uint8_t(n),108}}};
-            engine.render(reference,frames,performance,3,sr,multi);
+            engine.render(reference,frames,performance,3,sr,false);
             for (int ch=0; ch<2*buses; ++ch) {
                 float peak=0;
                 for (int i=0; i<frames; ++i) {
@@ -127,7 +128,7 @@ void check(const char* path, bool multi) {
                     peak=std::max(peak,std::abs(x));
                     error=std::max(error,std::abs(x-expected[ch][i]));
                 }
-                bool active=action(n)%strokes!=Catch && (!multi || ch>=4 || ch/2==action(n)/strokes);
+                bool active=action(n)%strokes!=Catch && ch<2;
                 assert(active ? peak>0 : peak==0);
             }
             assert(proc.set_processing(processor,0)==0);
