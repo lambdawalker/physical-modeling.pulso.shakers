@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "Controls.hpp"
+#include "Inertia.hpp"
 #include <pm/dsp/resonators.hpp>
 #include <pm/dsp/variation.hpp>
 #include <numbers>
@@ -29,6 +30,9 @@ class Rattle {
     uint32_t seed=1;
     double rate=48000, phase=0, decay=0, power=0, color=0, tapEnergy=0;
     double lastPitch=-100, density=0, lastGrip=0, grainGrip=0, shellGrip=1;
+    GrainMotion motion;
+    double grainEnergy=0, grainTone=0;
+    unsigned trace=0;
     double followLevel=0, latchedGrip=0;
     static double sqr(double x) {return x*x;}
     // Unit-energy impulse response. The fitted weights are amplitudes.
@@ -46,6 +50,8 @@ class Rattle {
         p.tone+=float(e*brightness);
     }
     void clear() {
+        motion.reset();
+        trace=0;
         remaining=follow=head=0;
         phase=power=color=tapEnergy=0;
         arrivals.fill({});
@@ -53,6 +59,7 @@ class Rattle {
         body.x=body.v=0;
     }
 public:
+    unsigned lastPath() const {return trace;}
     int profile() const {return model;}
     int rolling=-1, channel=-1;
     double next=0, velocity=0;
@@ -89,7 +96,8 @@ public:
     }
     bool due() { return follow>0 && --follow==0; }
     double returnSpeed() const {return followLevel;}
-    double strike(int stroke,double speed,double fill,double travel,double rebound,double vary) {
+    double strike(int stroke,double speed,double fill,double travel,double rebound,double vary,double brake=-1) {
+        trace=0;
         if(stroke==Catch) { clear(); rolling=-1; return 0; }
         const auto& p=profiles[model];
         bool chain=p.shape==Shape::Cabasa, net=p.shape==Shape::Net;
@@ -117,6 +125,20 @@ public:
         else if(p.shape==Shape::Beaded || p.shape==Shape::Egg) span*=1.17;
         else if(p.shape==Shape::Tube || p.shape==Shape::DoubleTube) span*=1.09;
         double b=std::min(.85,p.restitution*(.1+2*rebound));
+        // Only explicit Push/Pull gestures opt in. A moving grain reaching
+        // a wall deposits its own impulse, including on later rebounds.
+        if(brake>=0 && rawhide(model) && (stroke==Push || returning)) {
+            auto path=HandPath::stroke(returning,speed,travel,brake);
+            motion.start(path,fill,b);
+            trace=MotionTrace{brake,travel,fill,b}.encode();
+            double velocityScale=sqr(.025);
+            grainEnergy=sqr(strength)*(returning?.78*.78:1)*(.46+.54*densityFactor)
+                       *3.2/(motion.count()*velocityScale);
+            grainTone=tone-(returning?.34:0);
+            remaining=std::max(remaining,int(rate*(path.steps*.0005+.19)));
+            latchedGrip=lastGrip;
+            return path.steps*.5;
+        }
         switch(stroke) {
         case Pull: span*=1.23; strength*=.78; tone-=basket?.99:.34; break;
         case Accent: span*=.54; strength*=1.36; tone+=.46; break;
@@ -173,6 +195,13 @@ public:
         if(!remaining) return 0;
         if(!--remaining) { clear(); return 0; }
         if(phase<=0) {
+            if(motion.active()) {
+                motion.step([&](int,double relative,bool rebound) {
+                    const double energy=grainEnergy*sqr(relative);
+                    const double tilt=grainTone+.45*(std::abs(relative)/.025-.65);
+                    deposit(0,energy,tilt-(rebound?.24:0));
+                });
+            }
             auto& p=arrivals[head];
             power+=p.power;
             color+=p.tone;

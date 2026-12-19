@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #define SEMILLA_PORTABLE_UI
 #include "Draw.hpp"
+#include "Engine.hpp"
 #include <cassert>
 #include <fstream>
 #include <string>
@@ -92,5 +93,37 @@ int main(int argc,char** argv) {
     assert(p.up(334,247)==-1 && p.pose.yaw!=0);
     assert(p.wheel(330,276,.5) && p.pose.zoom>1);
     click(views[4]); assert(p.pose.zoom==1 && p.pose.yaw==0);
+    // Return to a known patch for the optional screenshot comparison.
+    p=Panel{};
+    p.feedback(Variation,0);
+    assert(!p.values[Inertia] && !p.enabled(BrakeA));
+    click(method(1));
+    assert(p.values[Inertia] && p.enabled(BrakeA) && p.enabled(BrakeB));
+    type(control(BrakeA).value,"0");type(control(BrakeB).value,"100");
+    type(control(BrakeB).cc,"22");
+    assert(controller(p.routes,BrakeB)==22 && controller(p.routes,BrakeA)==-1);
+    click(control(BrakeB).cc);p.type(127,write);
+    assert(controller(p.routes,BrakeA)==22 && controller(p.routes,BrakeB)==23);
+    assert(p.pose.motion);
+    Engine e;
+    e.set(Inertia,1);e.set(Variation,0);e.set(BrakeB,100);
+    Event events[]={{0,3,{0xb9,22,0}},{0,3,{144,36,90}},{0,3,{144,45,90}}};
+    float a[64],b[64],*out[]={a,b};
+    e.render(out,64,events,3,48000);
+    for(int i:{HitA,HitB,TraceA,TraceB})p.feedback(i,e.get(i));
+    auto moment=Clock::now();
+    for(auto& f:p.flashes)f.start=moment-std::chrono::milliseconds(80);
+    p.animate(moment);
+    assert(p.previews[0].alpha && p.previews[1].alpha);
+    assert(p.previews[0].grains.travel()>0 && p.previews[1].grains.travel()<0);
+    double x,y,radius;
+    assert(p.scene.body(0,x,y,radius) && p.surface(int(x),int(y))==Push);
+    Draw(output,p,{1120,800});save("Inertia");
+    click(views[0]);Draw(output,p,{1120,800});save("InertiaPads");
+    click(views[1]);p.animate(moment);
+    assert(!p.previews[0].alpha && !p.previews[1].alpha);
+    click(profileBox(0));click(menuItem(0));assert(!p.enabled(BrakeA)&&p.enabled(BrakeB));
+    click(control(BrakeA).value);assert(!p.input.active());
+    click(method(0));assert(!p.values[Inertia] && p.values[BrakeB]==100);
     std::puts("Portable models, menu, keyboard, pads, focus loss, holds, orbit, zoom and four window sizes passed");
 }

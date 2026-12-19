@@ -60,6 +60,22 @@ class Scene {
         dirty=false;
     }
 public:
+    // Project the cutaway into the moving body. Use the actual mesh and
+    // the same region IDs as picking, including after orbit and zoom.
+    bool body(int hand,double& x,double& y,double& radius) const {
+        float left=1e6f,right=-1e6f,top=-1e6f,bottom=1e6f;
+        for(size_t i=0;i<mesh.triangles.size();++i){
+            if(mesh.articulation(i)!=hand*strokes+Push)continue;
+            auto v=mesh.triangles[i];
+            left=std::min(left,v.x); right=std::max(right,v.x);
+            bottom=std::min(bottom,v.y); top=std::max(top,v.y);
+        }
+        x=viewport.cx()+.5*(left+right);
+        y=viewport.cy()-.5*(top+bottom);
+        radius=.32*std::min(right-left,top-bottom);
+        return radius>0 && x-radius>=viewport.x && x+radius<viewport.x+viewport.w &&
+               y-radius>=viewport.y && y+radius<viewport.y+viewport.h;
+    }
     void update(const art::Pose& pose) {
         mesh.build(pose);
         dirty=true;

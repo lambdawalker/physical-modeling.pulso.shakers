@@ -127,6 +127,118 @@ void phrase() {
     assert(!caught.energy(0,2600) && caught.energy(2,6000)>0);
     std::puts("Block boundaries, independence, room sum, panic, tempo and note-off passed");
 }
+Event cc(unsigned frame,int number,int value) {
+    return {frame,3,{0xb9,uint8_t(number),uint8_t(value)}};
+}
+void trajectories(){
+    const auto launch=[](int brake,bool pull=false){
+        return HandPath::stroke(pull,90/127.,64/127.,brake/127.);
+    };
+    double widths[128]{};
+    for(int brake=0;brake<128;++brake){
+        auto path=launch(brake);
+        assert(path.steps==80 && path.entry==launch(0).entry);
+        GrainMotion motion;
+        motion.start(path,.5,.36);
+        double cumulative[500]{},power=0;
+        int bin=0;
+        while(motion.active()){
+            assert(bin<500);
+            motion.step([&](int,double v,bool rebound){if(!rebound)power+=v*v;});
+            cumulative[bin++]=power;
+        }
+        assert(std::abs(motion.travel()-(.6+.8*64/127.))<1e-12 && power>0);
+        auto time=[&](double p){return std::lower_bound(cumulative,cumulative+bin,p*power);};
+        widths[brake]=.5*(time(.90)-time(.10));
+    }
+    assert(widths[0]>1.3*widths[127]);
+    std::printf("40 ms at equal travel, primary impact T10-T90 %.1f / %.1f ms\n",widths[0],widths[127]);
+    GrainMotion moving;
+    moving.start(launch(127),.5,.36);
+    for(int i=0;i<22;++i)moving.step([](int,double,bool){});
+    double x=moving.location(2);
+    moving.start(launch(0,true),.5,.36);
+    assert(std::abs(x-moving.location(2))<1e-12);
+    int carried=0;
+    moving.step([&](int,double v,bool){if(v>0)++carried;});
+    assert(carried>0); // An outbound bed meets the wall on the first return step.
+    moving.reset();
+    moving.start(launch(0,true),.5,.36);
+    moving.step([](int,double,bool){assert(false);});
+}
+void inertia(){
+    static_assert(Inertia==36 && BrakeA==37 && BrakeB==38);
+    static_assert(defaults[Inertia]==0 && defaults[BrakeA]==50 && defaults[BrakeB]==50);
+    auto classic=defaults;
+    classic[Variation]=classic[Room]=0;
+    auto p=classic;
+    p[Inertia]=1;
+    const auto push=hit(17,36,90);
+    for(int n:{36,37,44,45,70,82}){
+        const int hand=action(n)/8;
+        auto note=hit(17,n,90);
+        auto a=render(p,{cc(17,22+hand,0),note});
+        auto b=render(p,{cc(17,22+hand,127),note});
+        auto base=render(p,{note});
+        assert(!a.energy(0,0,17) && a.energy(0)>.001 && b.energy(0)>.001);
+        assert(diff(a,base)>.01 && diff(b,base)>.01 && diff(a,b)>.01);
+        assert(diff(a,render(p,{cc(17,22+hand,0),note,cc(18,22+hand,127)}))==0);
+        assert(diff(base,render(p,{cc(0,22+hand,0),cc(13,121,0),note}))==0);
+        assert(diff(base,render(p,{cc(0,23-hand,0),note}))==0);
+        auto knobs=p;
+        knobs[BrakeA+hand]=100;
+        assert(diff(b,render(knobs,{note}))==0);
+        assert(diff(render(classic,{note}),render(classic,{cc(0,22+hand,127),note}))==0);
+    }
+    // The original sound still owns other profiles, held rolls, taps,
+    // accents, sweeps, and both halves of an automatic double.
+    for(int m=0;m<int(std::size(profiles));++m){
+        auto off=classic;off[ModelA]=m;
+        auto on=off;on[Inertia]=1;
+        auto score=std::vector<Event>{push,hit(3500,37)};
+        bool changes=diff(render(off,score),render(on,score))>0;
+        assert(changes==(m==9||m==10));
+    }
+    for(int n=38;n<=43;++n)
+        assert(!diff(render(classic,{hit(0,n)}),render(p,{hit(0,n)})));
+    auto main=render(p,{push});
+    assert(!main.energy(0,14000));
+    auto grip=render(p,{push,cc(152,1,127),cc(3500,1,0)});
+    assert(grip.energy(0)<.25*main.energy(0));
+    auto repeats=render(p,{push,hit(14417,36,90)},28800);
+    assert(std::equal(repeats.data[0].begin(),repeats.data[0].begin()+14400,
+                      repeats.data[0].begin()+14400));
+    auto mapped=[&](int number,int route){
+        Engine engine;engine.patch=p;
+        engine.set(routeFor(route),number+1);
+        assert(engine.get(routeFor(route))==number+1);
+        Event events[]={cc(0,number,0),push};
+        Take out(4096);
+        float* channels[]={out.data[0].data(),out.data[1].data()};
+        engine.render(channels,4096,events,2,48000);
+        assert(engine.get(BrakeA)==50);
+        auto path=MotionTrace::decode(unsigned(engine.get(TraceA)));
+        if(route==BrakeA)assert(path.brake==0 && out.energy(0)>0);
+        else assert(path.brake>.49 && path.travel==0);
+    };
+    mapped(67,BrakeA);mapped(22,Travel);
+    p[Room]=22;
+    std::vector<Event> pair={cc(0,22,127),cc(0,23,0),hit(0,36),hit(50,44),hit(750,37),
+                             hit(1257,36),hit(1725,43),hit(2100,45),hit(3100,50),hit(10823,35)};
+    auto mix=render(p,pair,14000,113,true);
+    assert(mix.energy(0)>0 && !mix.energy(0,1725) && mix.energy(2,1725)>0 && mix.energy(4,1725)>0);
+    for(int ch=0;ch<6;++ch)assert(!mix.energy(ch,10823));
+    for(double rate:{22050.,44100.,48000.,96000.,192000.}){
+        auto a=render(p,pair,14000,113,true,120,rate);
+        for(int block:{1,64,512,4096})
+            assert(a.data==render(p,pair,14000,block,true,120,rate).data);
+    }
+    for(int id:{120,123}){
+        auto stopped=render(p,{push,cc(1650,id,0)});
+        assert(stopped.energy(0)>0 && stopped.energy(0,1650)==0);
+    }
+    std::puts("Inertia routes, reversals, damping, tails, Classic fallback and block sizes passed");
+}
 void cost() {
     using namespace std::chrono;
     auto group=std::make_unique<std::array<Engine,4>>();
@@ -146,7 +258,7 @@ void cost() {
 }
 } // namespace
 int main() {
-    checkControls(); phrase();
+    checkControls(); phrase(); trajectories(); inertia();
     for(double sr:{22050.,44100.,48000.,96000.,192000.}) {
         for(bool high:{false,true}) {
             auto p=defaults;

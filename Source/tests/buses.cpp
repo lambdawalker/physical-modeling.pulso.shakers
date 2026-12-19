@@ -13,6 +13,22 @@
 using namespace semilla;
 namespace {
 int pitch;
+// This DPF configuration reserves buffer size, sample rate and 130
+// controller slots per channel before the unchanged product indices.
+constexpr unsigned dpfCC=2, dpfPlugin=dpfCC+130*16;
+struct Input : v3_param_value_queue_cpp {
+    unsigned id;
+    int frame;
+    double normalized;
+    Input(unsigned key,int offset,double value):v3_param_value_queue_cpp{},id(key),frame(offset),normalized(value) {
+        queue.get_param_id=[](void* self){return (*static_cast<Input**>(self))->id;};
+        queue.get_point_count=[](void*)->int32_t{return 1;};
+        queue.get_point=[](void* self,int32_t,int32_t* offset,double* v)->v3_result{
+            auto& q=**static_cast<Input**>(self);
+            *offset=q.frame;*v=q.normalized;return V3_OK;
+        };
+    }
+};
 void check(const char* path, bool multi) {
     void* lib=dlopen(path,RTLD_NOW|RTLD_LOCAL);
     if (!lib) std::fprintf(stderr,"%s\n",dlerror());
@@ -44,7 +60,9 @@ void check(const char* path, bool multi) {
     assert((*component)->query_interface(component,v3_audio_processor_iid,
                                           reinterpret_cast<void**>(&processor))==0);
     auto& proc=(*processor)->proc;
-    constexpr int frames=4096;
+    // At 96 kHz the right room tap alone takes 37.5 ms. Allow time for
+    // the hand to brake and the grains to arrive before that reflection.
+    constexpr int frames=8192;
     v3_event_list_cpp events{};
     events.list.get_event_count=[](void*)->uint32_t { return 1; };
     events.list.get_event=[](void*,int32_t,v3_event* e)->v3_result {
@@ -76,19 +94,31 @@ void check(const char* path, bool multi) {
     block.output_params=reinterpret_cast<v3_param_changes**>(&changes);
     block.nframes=frames; block.num_output_buses=buses; block.outputs=buffers;
     block.input_events=reinterpret_cast<v3_event_list**>(&list);
+    static Input mode(dpfPlugin+Inertia,0,0),left(dpfCC+22,317,0),right(dpfCC+23,317,1);
+    static Input* inputs[]={&mode,&left,&right};
+    v3_param_changes_cpp params{};
+    params.changes.get_param_count=[](void*)->int32_t{return 3;};
+    params.changes.get_param_data=[](void*,int32_t i){
+        return reinterpret_cast<v3_param_value_queue**>(&inputs[i]);
+    };
+    auto* input=&params;
+    block.input_params=reinterpret_cast<v3_param_changes**>(&input);
     float error=0;
     for (double sr:{44100.,48000.,96000.}) {
         v3_process_setup setup{V3_REALTIME,V3_SAMPLE_32,frames,sr};
         assert(proc.setup_processing(processor,&setup)==0);
-        for (int n=36; n<52; ++n) {
+        for(bool inertia:{false,true}) for (int n=36; n<52; ++n) {
+            mode.normalized=inertia;
             pitch=n;
             assert(comp.set_active(component,1)==0);
             assert(proc.set_processing(processor,1)==0);
             for (auto& channel:audio) std::fill_n(channel,frames,123.f);
             assert(proc.process(processor,&block)==0);
             Engine engine;
-            Event hit{317,3,{0x90,uint8_t(n),108}};
-            engine.render(reference,frames,&hit,1,sr,multi);
+            engine.set(Inertia,inertia);
+            Event performance[]={{317,3,{0xb0,22,0}},{317,3,{0xb0,23,127}},
+                                 {317,3,{0x90,uint8_t(n),108}}};
+            engine.render(reference,frames,performance,3,sr,multi);
             for (int ch=0; ch<2*buses; ++ch) {
                 float peak=0;
                 for (int i=0; i<frames; ++i) {
