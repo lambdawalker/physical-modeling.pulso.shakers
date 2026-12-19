@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["numpy>=1.26,<3"]
+# ///
 """Fit statistical contact spectra from privately held demonstrations.
 
 Use the first 70% of each selected window to fit. The last 30% is reserved.

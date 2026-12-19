@@ -29,11 +29,11 @@ A nonnegative spectral fit estimates each mode's weight from normalized short-ti
 To reproduce the [table](Measurements.md), set `AUDIO` to the reference audio directory with bracketed IDs in the filenames. Run from the product root with NumPy and FFmpeg available. These commands overwrite the generated profile header and measurement table.
 
 ```sh
-python3 tools/measure.py "$AUDIO" --write
+uv run tools/measure.py "$AUDIO" --write
 mkdir -p Source/build-check
 c++ -std=c++20 -O3 -ISource -ISource/vendor/pulso/common/include tools/probe.cpp -o Source/build-check/probe
 (cd Source/build-check && ./probe)
-python3 tools/measure.py "$AUDIO" --write --renders Source/build-check
+uv run tools/measure.py "$AUDIO" --write --renders Source/build-check
 ```
 
 The [Art adapter](../Source/Art.hpp) selects the form and finish for the same profiles. The shared Art shaker mesh projects turned bodies, handles, beads, baskets, caps and netting. Motion follows resolved direction, velocity and flight time. The same projected triangles drive display and picking. Motion and 3D can be disabled independently of synthesis.
