@@ -8,7 +8,7 @@ A pair of physically modeled maracas and shakers for Pulso. Play each hand indep
 
 ## Microphones, effects and 3D navigation
 
-Open **Mic + FX** in the upper left of the viewport. One microphone covers the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
+Open **Mic + FX** in the upper left of the viewport. The two microphones share one setup across the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
 
 - **Dynamic** emphasizes the impact and body of a hit.
 - **Condenser** brings out the first edge and high-frequency detail.
@@ -19,6 +19,19 @@ Start at the same distance and angle when comparing models. Turn a knob by dragg
 Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
 
 In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
+
+### Virtual studio
+
+**Mics** gives each selected source two microphone paths. On paired engines the controls apply to both channels. Keep A on Classic and B off to preserve the original pickup. For placement, select Omni, Cardioid, Supercardioid or Figure 8. The model controls the capsule color independently. Start with Cardioid at 24 cm and a 0° angle. Drag the polar plot horizontally for azimuth and vertically for elevation. Shift-drag changes the distance. These edits move the capsule in the 3D view. Orbiting the camera never changes the mix.
+
+- Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. The bright dot shows the placement and the amber lobe indicates negative polarity.
+- Select a pickup pattern on B to enable the second mic. Try a close dynamic and a more distant ribbon. Mute either channel to hear the other. Flip B changes polarity. With two physical patterns, Align delays each earlier path to the corresponding later arrival. The pair feeds the existing source pan and bus.
+- **Shape** controls attack and sustain, drive, a peaking EQ with adjustable frequency and Q, compression and a stereo-linked sample peak limiter. The limiter is off at 0 dB. A negative ceiling enables it. The input compressor is the same control as on Strip.
+- **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX leaves the microphones and original instrument ambience active.
+- **Compare** switches between two editor memories for the current source and shared effects. Switch to B, edit, then click A to return. Copy overwrites the other memory. Level match uses a smoothed RMS estimate for each source before the room returns. It cannot match a muted mic or compensate for a deep polar null. Allow several hits to settle.
+- Save and load three user slots separately for All, Mics, Inserts or Space. Saved presets are shared across Pulso editors on the same account. Only the current settings live in host automation. A/B scratch memories last until the editor closes. No operation changes a tuning, note map or execution profile.
+
+The pickup is a reduced acoustic model. It splits each synthesized source into contact and body radiation bands, estimates their distances and orientations, and delays them independently. The drawing compresses long distances. Room responses are generated from sparse reflection patterns. They are synthetic and have no dependency on external samples.
 
 ## Execution profiles
 

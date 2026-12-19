@@ -6,12 +6,13 @@
 START_NAMESPACE_DISTRHO
 using namespace semilla;
 class Semilla final : public Plugin {
+    static constexpr unsigned fxCount=pm::dsp::studio::count;
     static constexpr unsigned fxStart=total;
     Engine engine;
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Semilla(): Plugin(fxStart+pm::dsp::studio::count,0,0) {}
+    Semilla(): Plugin(fxStart+fxCount+pm::dsp::studio::extension(1),0,0) {}
     void setState(const char* key,const char*) override {
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
     }
@@ -80,10 +81,10 @@ public:
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
-        if(i>=fxStart)return engine.studio.get(i-fxStart);
+        if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
-        if(i>=fxStart){engine.studio.set(i-fxStart,v);return;}
+        if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
         engine.set(i,v); }
     void activate() override { running=false; engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {

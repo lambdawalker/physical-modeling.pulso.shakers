@@ -19,12 +19,12 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total+pm::dsp::studio::count]{}, hits[2]{};
+    std::atomic<float> controls[total+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1))]{}, hits[2]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
     Audio() {
-        for(int j=0;j<pm::dsp::studio::count;++j)controls[total+j]=engine.studio.get(j);
+        for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)controls[total+j]=engine.studio.get(j);
         for (int i=0; i<count; ++i) controls[i]=defaults[i];
     }
     void play(int note) {
@@ -41,7 +41,7 @@ struct Audio {
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
-        for(int j=0;j<pm::dsp::studio::count;++j)a.engine.studio.set(j,a.controls[total+j].load());
+        for(int j=0;j<int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));++j)a.engine.studio.set(j,a.controls[total+j].load());
         for(int i=mapStart;i<total;++i)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
@@ -87,7 +87,7 @@ int main(int argc,char** argv) {
 #endif
     auto write=[&](int i,float value) {
         if(i>=total){
-            p.studioPanel.values.set(i-total,value);audio->controls[i]=p.studioPanel.values.get(i-total);
+            p.studioPanel.values.set(i-total,value);p.cameraChanged();audio->controls[i]=p.studioPanel.values.get(i-total);
             p.dirty=true;return;
         }
         p.feedback(i,value);
