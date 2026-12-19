@@ -6,6 +6,12 @@ A pair of physically modeled maracas and shakers for Pulso. Play each hand indep
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)
 
+## Playing controls
+
+Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the gesture name to audition the selected hand. Humanize retains the coupled grain, timing and energy differences of earlier presets. Set it to zero to hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
 ## Play
 
 Start with **Rawhide**. Alternate **Q A W S**, then play **E S Q F**. Hold **U** and add accents with **D**. Release U and listen for the grains settling. **Space** stops both hands and the room. A host may reserve typing keys, so the buttons and MIDI notes also work.
@@ -71,7 +77,7 @@ Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means un
 | Hardness · CC21 | Change the balance of low and high modes during a stroke. |
 | Rebound | Change energy retained through successive impacts. |
 | Grip · CC1 | Add damping during a stroke. Try raising the wheel during a sweep. |
-| Variation | Vary travel by the selected fraction of its full range, bounded at 0 and 100. For example, at 60 travel and 25% variation each hit uses 35–85. Nonzero variation can sound wider in older sessions. The switch between Travel and Variation restores the depth when up and bypasses it when down. Zero repeats isolated strokes deterministically. |
+| Humanize | Vary grain positions, travel, strength and tone together. Set this and the teal rings to zero for repeatable isolated strokes. |
 | Roll rate | Select eighths, eighth triplets, sixteenths, sixteenth triplets or thirty-seconds. |
 | Room and Output | Set the stereo room send and overall level. |
 

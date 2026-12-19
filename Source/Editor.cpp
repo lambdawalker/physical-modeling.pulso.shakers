@@ -56,7 +56,7 @@ class Editor final : public UI {
     bool onMotion(const MotionEvent& e) override {
         panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                    [this](int i,float v){write(i,v);});
-        return panel.drag>=0 || panel.scrolling || panel.movingCamera();
+        return panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),

@@ -1,5 +1,16 @@
 Semilla 1.0.0   •   Pulso maracas and shakers
 
+Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the
+gesture name to audition the selected hand. Humanize retains the coupled
+grain, timing and energy differences of earlier presets. Set it to zero to
+hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer
+ring to change its variation, or click either number to type. At 0% the
+ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35
+to 85. The engine picks a new value for each strike or movement and leaves
+the knob at its base setting.
+
 Start with Rawhide and play Q A W S, then E S Q F. Left and right are
 independent hands. Choose either profile name to mix the 16 instruments.
 Click on a body, tap a handle or play the pads. Drag the scene to turn it,
@@ -19,8 +30,7 @@ Hold U or J to play alternating strokes. Release to let the grains settle.
 Roll rate divides a beat at the host tempo, or 120 BPM in this app.
 Space or MIDI 35 clears both hands and the room. Drag the piano to scroll.
 Drag the knobs vertically or click a number to type. Enter applies it.
-Escape cancels. A right-click resets a knob. Click the vertical switch
-between Travel and Variation to restore the depth (up) or bypass it (down).
+Escape cancels. A right-click resets a knob. Set the ring to zero to disable variation.
 
 In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. Use CC121
 to return to the panel values. Semilla Multi sends the dry left hand to

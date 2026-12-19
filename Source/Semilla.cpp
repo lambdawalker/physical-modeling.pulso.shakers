@@ -27,6 +27,19 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=depthStart){
+            int field=Depths::source(i);
+            bool map=Depths::mapping(i);
+            char name[80],symbol[64];
+            const char* label=specs[field].name;
+            snprintf(name,sizeof name,"%s variation%s",label,map?" CC":"");
+            snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
+            p.name=name;p.symbol=symbol;p.unit=map?"":"%";
+            p.hints=kParameterIsAutomatable;
+            if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
+            return;
+        }
         if(i>=mapStart){
             const auto& target=specs[i-mapStart];
             char name[64],symbol[64];
