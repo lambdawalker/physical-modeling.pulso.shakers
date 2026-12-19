@@ -1,7 +1,7 @@
 {
   "common": {
-    "version": "1.2.0",
-    "commit": "0aca614f80cff1e8d0ef3df60930ab6a4f71e07e"
+    "version": null,
+    "commit": "ec27d68c22d656b78c34bd9b44091cb41d8d22b0"
   },
   "art": {
     "version": "1.2.0",

@@ -1,5 +1,7 @@
 # Semilla
 
+**[▶ Play Semilla in your browser](https://lambdawalker.github.io/physical-modeling.pulso.shakers/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases/latest)
+
 [Open the Semilla guide](https://lambdawalker.github.io/physical-modeling.pulso.shakers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 A pair of physically modeled maracas and shakers for Pulso. Play each hand independently, mix any two of 16 instruments or hold a note for a tempo-synced roll. The VST3 and standalone app synthesize each stroke from collisions and resonances. They work offline without a sample library.
@@ -217,4 +219,12 @@ Open **Outputs**, leave **Independent outs** on and click the route name. Each n
 
 Select **Live stage** on the current strip to activate B. If the host shows fewer than 5 pairs, rescan Multi and enable the additional returns. To restore the older split layout, select **By instrument**.
 
-[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/main/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
+[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/ec27d68c22d656b78c34bd9b44091cb41d8d22b0/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
+
+## CLAP and browser builds
+
+The shared build produces stereo and Multi CLAP alongside VST3 (`make -C Source clap-versioned` and `make -C Source MULTI=1 clap-versioned`). Installers include CLAP in the platform standard location; separate CLAP ZIPs are also produced.
+
+For the browser build, activate Emscripten 4.0.22 and run `scripts/web.sh --sdk /path/to/webaudiomodules-sdk`. Serve `dist/web/Semilla` over HTTPS or localhost, then open `index.html`. Compatible WAM 2 hosts load `index.js`. This first web edition has stereo audio, MIDI, parameter controls and version-specific JSON presets; native 3D editing and imported impulse responses are not yet exposed. See [web build details](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/ec27d68c22d656b78c34bd9b44091cb41d8d22b0/docs/Web.md).
+
+After the Pages workflow deploys this revision, [play Semilla in your browser](https://lambdawalker.github.io/physical-modeling.pulso.shakers/play/).

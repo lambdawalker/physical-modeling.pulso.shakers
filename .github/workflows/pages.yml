@@ -9,7 +9,8 @@ on:
       - 'README.md'
       - 'Demos/**'
       - 'Screenshots/**'
-      - 'Source/standalone/PLAY.txt'
+      - 'Source/**'
+      - 'scripts/web.sh'
       - 'Source/vendor/pulso/art'
   pull_request:
     paths: *pages
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -45,6 +46,14 @@ jobs:
         run: git submodule update --init Source/vendor/pulso/art
       - name: Build and check the guide
         run: uv run .page-tools/tools/pages/build.py Semilla --art Source/vendor/pulso/art
+      - name: Build playable browser instrument
+        run: |
+          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art
+          Source/vendor/pulso/common/tools/web/setup.sh "$RUNNER_TEMP/web-toolchain"
+          source "$RUNNER_TEMP/web-toolchain/emsdk/emsdk_env.sh"
+          scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk" --output _site/play
+          node Source/vendor/pulso/common/tools/web/test-engine.mjs _site/play
+          uv run Source/vendor/pulso/common/tools/web/link_page.py _site/index.html
       - name: Check the guide in Chrome
         run: uv run .page-tools/tools/pages/check.py Semilla
       - name: Save desktop and mobile previews
