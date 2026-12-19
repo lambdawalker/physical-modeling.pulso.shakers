@@ -153,6 +153,8 @@ The table lists the factory assignments. Controllers temporarily override their 
 
 ## Installation
 
+[Download Semilla 1.1.0](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases/tag/v1.1.0) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+
 Choose a successful [build](https://github.com/lambdawalker/physical-modeling.pulso.shakers/actions/workflows/release.yml) and download `semilla-packages` for Linux and Windows or `semilla-macos-installer` for macOS. GitHub may require sign-in. `native-inputs` is an intermediate build archive. Version tags publish to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases).
 
 - **Linux x86-64** — Copy both complete bundles from the VST3 ZIP into a scanned directory such as `~/.vst3/`. Alternatively install the Debian package and select a VST3 directory. Rescan the host. The portable tarball contains `Semilla/Semilla` with SDL2 alongside it.
