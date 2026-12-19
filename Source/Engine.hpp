@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/studio.hpp"
+#include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
 #include <atomic>
 #include "Rattle.hpp"
 #include <pm/audio/outputs.hpp>
@@ -30,6 +32,7 @@ class Engine {
             voices[d].configure(int(patch[ModelA+d]),live(d,4*d),live(d,Grip)*.01);
     }
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d)offset[d].reset(d);
         for(int d=0;d<2;++d) {
             played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=0;
@@ -54,6 +57,7 @@ class Engine {
         auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
         double span=voices[d].strike(s,speed,hit(4*d+1),
                  hit(Travel),hit(Bounce),target[Variation]*.01);
+        studio.emit(d,pm::acoustic::shaker(d,s==Pull,hit(Travel)));
         // One exact 24-bit UI value carries a sequence, held-roll flag,
         // flight time, velocity and the actual direction of contact.
         hits[d]=float(((++serial&31)<<19)|(unsigned(roll)<<18)|(unsigned(span+.5)<<10)|
@@ -116,6 +120,7 @@ class Engine {
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.85,.57,2.1};
     Patch patch=defaults;
     float get(unsigned i) const {
         if(i>=Executions::first)return i<total?executionData[i]:0;
@@ -160,6 +165,7 @@ public:
         }
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
         if(uiCommand.exchange(0)==uiStop)resetSound();
+        studio.bpm=bpm;studio.prepareAll(rate);
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -185,18 +191,21 @@ public:
                 }
                 double x=v.tick(live(d,Hardness)*.01)*live(d,d*4+3)*.0065;
                 double pan=live(d,d*4+2)*.01;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
                     auto pair=buses.voice(d);
-                    pair.left[i]=limit(a*current[Master]); pair.right[i]=limit(b*current[Master]);
+                    a*=current[Master];b*=current[Master];studio.limit(a,b,d);
+                    pair.left[i]=limit(a); pair.right[i]=limit(b);
                 } else {l+=a;r+=b;}
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi?buses.wet():buses.voice(0);
-            pair.left[i]=limit((l+wl)*current[Master]);
-            pair.right[i]=limit((r+wr)*current[Master]);
+            l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
+            pair.left[i]=limit(l);pair.right[i]=limit(r);
         }
     }
 };
