@@ -62,6 +62,13 @@ class Engine {
             const float depth=brakeDepths.active[depthId(BrakeA+d)];
             brake=brakeRng[d].apply(target[BrakeA+d],0,100,depth)*.01;
         }
+        if(studio.options.kind!=pm::model::legacy){
+            auto g=studio.perform(d);
+            auto& response=voices[d].responseModel=studio.emitters[d].response;
+            speed=std::clamp(speed*g.power*response.drive,.001,1.);
+            offset[d].delta[Travel]+=g.dx;
+            offset[d].delta[Hardness]+=g.dy-45*response.soft-15*g.tilt;
+        }
         double span=voices[d].strike(s,speed,hit(4*d+1),
                  hit(Travel),hit(Bounce),target[Variation]*.01,brake);
         traces[d]=float(voices[d].lastPath());
@@ -216,10 +223,17 @@ public:
                 }
                 double x=v.tick(live(d,Hardness)*.01)*live(d,d*4+3)*.0065;
                 double pan=live(d,d*4+2)*.01;
-                x=studio.process(d,x);
+                x=studio.process(d,x,v.radiation.scaled(live(d,d*4+3)*.0065));
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
-                if(multi) {
+                if(multi&&studio.options.split()){
+                    auto write=[&](int lane,double sample){
+                        double u=sample*current[Master]*std::sqrt(.5-.5*pan);
+                        double vout=sample*current[Master]*std::sqrt(.5+.5*pan);
+                        studio.limit(u,vout,lane);outputs[2*lane][i]=limit(u);outputs[2*lane+1][i]=limit(vout);
+                    };
+                    write(d,studio.capsuleA[d]);write(3+d,studio.capsuleB[d]);
+                }else if(multi) {
                     auto pair=buses.voice(d);
                     a*=current[Master];b*=current[Master];studio.limit(a,b,d);
                     pair.left[i]=limit(a); pair.right[i]=limit(b);
@@ -227,7 +241,8 @@ public:
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
-            studio.wet.add(send,wl,wr);
+            studio.returns(send,wl,wr);
+            studio.monitor((send+.5*(wl+wr))*current[Master]);
             auto pair=multi?buses.wet():buses.voice(0);
             l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
             pair.left[i]=limit(l);pair.right[i]=limit(r);

@@ -12,8 +12,31 @@ permissions:
   contents: read
 
 jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Get the pinned Pulso dependency checker
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: lambdawalker/physical-modeling.pulso
+          ref: 51a99ea80da19680f789eb99a335365b43354219
+          path: .pulso-tools
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Verify manifest, submodules and reusable workflow
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--release); fi
+          python3 .pulso-tools/tools/dependencies.py check "${args[@]}"
+
   packages:
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@a01391b1c4d97d00c44a41f5ddcd12028b552666
+    needs: dependencies
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@0aca614f80cff1e8d0ef3df60930ab6a4f71e07e
     with:
       product: Semilla
       slug: semilla

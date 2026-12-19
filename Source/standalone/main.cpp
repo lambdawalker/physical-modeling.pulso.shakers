@@ -24,6 +24,7 @@ struct Audio {
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
     Audio() {
+        engine.studio.options.setup(pm::model::grain,total);
         for(int i=0;i<total;++i)
             controls[i]=studioId(i)?engine.studio.get(i-studioStart):defaults[i];
     }
@@ -89,7 +90,14 @@ int main(int argc,char** argv) {
 #ifdef SEMILLA_PORTABLE_UI
     Portable output;
 #endif
+    p.studioPanel.standalone=true;
     auto write=[&](int i,float value) {
+        if(p.studioPanel.modelChange(i,value)){
+            SDL_LockAudioDevice(device);
+            audio->engine.studio.options.set(i-p.studioPanel.options.base,value);
+            SDL_UnlockAudioDevice(device);
+            p.cameraChanged();p.dirty=true;return;
+        }
         if(studioId(i)){
             p.studioPanel.values.set(i-studioStart,value);p.cameraChanged();audio->controls[i]=p.studioPanel.values.get(i-studioStart);
             p.dirty=true;return;
@@ -116,7 +124,18 @@ int main(int argc,char** argv) {
         auto x=[&](int v){return canvas.localX(v*double(canvas.w)/std::max(1,w));};
         auto y=[&](int v){return canvas.localY(v*double(canvas.h)/std::max(1,h));};
         SDL_Event e;
+        if(p.studioPanel.inspecting()||(p.studioPanel.expanded&&p.studioPanel.open&&p.studioPanel.sectionIndex==3)){
+            SDL_LockAudioDevice(device);
+            for(int j=pm::model::fields;j<pm::model::count;++j)
+                p.studioPanel.options.v[j]=audio->engine.studio.options.v[j];
+            SDL_UnlockAudioDevice(device);
+            p.studioPanel.phase=.005*SDL_GetTicks();p.dirty=true;
+        }
         while (SDL_PollEvent(&e)) {
+            if(e.type==SDL_DROPFILE){
+                audio->engine.studio.measured.load(e.drop.file,48000);
+                SDL_free(e.drop.file);continue;
+            }
             if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST)p.studioPanel.blur();
             if(e.type==SDL_KEYDOWN&&!p.input.active()&&p.stripVisible()&&
                !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&

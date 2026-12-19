@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/modelling.hpp"
 #include "Controls.hpp"
 #include "Inertia.hpp"
 #include <pm/dsp/resonators.hpp>
@@ -59,6 +60,8 @@ class Rattle {
         body.x=body.v=0;
     }
 public:
+    pm::model::Emission radiation;
+    pm::model::Response responseModel;
     unsigned lastPath() const {return trace;}
     int profile() const {return model;}
     int rolling=-1, channel=-1;
@@ -192,6 +195,7 @@ public:
         return span;
     }
     double tick(double hard) {
+        radiation={};
         if(!remaining) return 0;
         if(!--remaining) { clear(); return 0; }
         if(phase<=0) {
@@ -225,11 +229,18 @@ public:
             double x=(centers[i]-7450)/8100.;
             double tone=std::clamp(1+tilt*x,.09,2.5);
             double impulse=force[i%6]*((i/6)&1?-1:1);
-            out+=weights[i]*tone*modes[i].step(impulse,shellGrip);
+            auto& m=modes[i];
+            responseModel.rotate(m.x,m.v,i,m.s);
+            double sample=weights[i]*tone*m.step(impulse,shellGrip);
+            out+=sample;
+            if(centers[i]>5000)radiation.contact+=sample;
+            else radiation.shell+=sample;
         }
         double bodyForce=tapEnergy*noise.signedUnit();
         tapEnergy*=.994;
-        out+=body.step(.10*bodyForce,shellGrip)*1.9;
+        responseModel.rotate(body.x,body.v,0,body.s);
+        radiation.body=body.step(.10*bodyForce,shellGrip)*1.9;
+        out+=radiation.body;
         return out;
     }
 };

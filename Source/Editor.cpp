@@ -46,6 +46,12 @@ class Editor final : public UI {
         if(panel.studioPanel.drag<0)endStudio();
     }
     void parameterChanged(uint32_t i,float v) override {
+        auto& model=panel.studioPanel;
+        if(model.modelChange(i,v)){
+            if(i==unsigned(model.options.base+pm::model::polar))panel.cameraChanged();
+            if(i<unsigned(model.options.base+pm::model::fields)||model.open){panel.dirty=true;repaint();}
+            return;
+        }
         if(studioId(i)){
             panel.studioPanel.values.set(i-studioStart,v);panel.cameraChanged();
             panel.dirty=true;repaint();return;
@@ -101,6 +107,8 @@ class Editor final : public UI {
                            e.delta.getY()+e.delta.getX());
     }
     void uiIdle() override {
+        if(panel.studioPanel.loadIR){panel.studioPanel.loadIR=false;requestStateFile("pulsoIR");}
+        if(panel.studioPanel.inspecting()){panel.studioPanel.phase+=.13;panel.dirty=true;repaint();}
         play(panel.hold(Clock::now()));
         if (panel.dirty && Clock::now()>=next) repaint();
     }
@@ -130,6 +138,7 @@ class Editor final : public UI {
 #endif
 public:
     Editor():UI(Canvas::width,Canvas::height) {
+        panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
         static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);
         setGeometryConstraints(840,600,true,false,false);
     }

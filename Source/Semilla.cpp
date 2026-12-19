@@ -7,21 +7,28 @@ START_NAMESPACE_DISTRHO
 using namespace semilla;
 class Semilla final : public Plugin {
     static constexpr unsigned fxCount=pm::dsp::studio::count;
+    static constexpr unsigned modelStart=total;
     Engine engine;
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Semilla(): Plugin(total,0,0) {}
-    void setState(const char* key,const char*) override {
+    Semilla(): Plugin(modelStart+pm::model::count,0,1) {
+        engine.studio.options.setup(pm::model::grain,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
+    }
+    void initState(uint32_t,State& state) override{
+        state.key="pulsoIR";state.label="Room impulse WAV";state.hints=kStateIsFilenamePath;
+    }
+    void setState(const char* key,const char* value) override {
+        if(!std::strcmp(key,"pulsoIR")){engine.studio.measured.load(value,getSampleRate());return;}
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(1,1,0); }
+    uint32_t getVersion() const override { return d_version(1,2,0); }
 #ifdef SEMILLA_MULTI
     void initPortGroup(uint32_t i, PortGroup& g) override {
-        const char* names[]={"Left","Right","Room"};
+        const char* names[]={"Left","Right","Room","Mic_B_1","Mic_B_2"};
         g.name=g.symbol=names[i];
     }
     void initAudioPort(bool, uint32_t i, AudioPort& p) override {
@@ -32,6 +39,10 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=modelStart){
+            auto& control=p;
+#include "vendor/pulso/common/include/pm/dsp/model_parameter.inc"
+        }
         if(studioId(i)){
             auto& control=p;
             unsigned field=i-studioStart;
@@ -82,18 +93,23 @@ public:
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
+        if(i>=modelStart)return engine.studio.options.v[i-modelStart];
         if(studioId(i))return engine.studio.get(i-studioStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
+        if(i>=modelStart){if(i<modelStart+pm::model::fields)engine.studio.options.set(i-modelStart,v);return;}
         if(studioId(i)){engine.studio.set(i-studioStart,v,fxCount);return;}
         engine.set(i,v); }
     void activate() override { running=false; engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
+        // Preserve the original A/room pair indices. In one-mix mode all
+        // additional buses, including the newly appended B pairs, are silent.
+        for(unsigned ch=2;ch<DISTRHO_PLUGIN_NUM_OUTPUTS;++ch)std::fill_n(out[ch],frames,0.f);
         auto& time=getTimePosition();
         if (running && !time.playing) engine.endRolls();
         running=time.playing;
         const double bpm=time.bbt.valid?time.bbt.beatsPerMinute:120;
-        engine.render(out,frames,midi.prepare(events,size),size,getSampleRate(),DISTRHO_PLUGIN_NUM_OUTPUTS==6,bpm);
+        engine.render(out,frames,midi.prepare(events,size),size,getSampleRate(),engine.studio.options.grouped(),bpm);
     }
 };
 Plugin* createPlugin() { return new Semilla; }
