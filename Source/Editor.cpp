@@ -25,6 +25,7 @@ class Editor final : public UI {
     }
     bool play(int note) {
         if (note<0) return false;
+        if(note==uiStop){setState("stopPlayback","1");return true;}
         if(note>=keyOff) sendNote(0,note-keyOff,0);
         else {
             sendNote(0,note,108);

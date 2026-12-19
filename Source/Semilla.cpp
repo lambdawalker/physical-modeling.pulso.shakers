@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace semilla;
@@ -10,6 +11,9 @@ class Semilla final : public Plugin {
     pm::midi::EventOrder<MidiEvent> midi;
 public:
     Semilla(): Plugin(total,0,0) {}
+    void setState(const char* key,const char*) override {
+        if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
+    }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
     const char* getLicense() const override { return "MIT"; }

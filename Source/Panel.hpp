@@ -48,7 +48,7 @@ struct Flash {
     }
 };
 class Panel:public pm::ui::PairPiano {
-    bool held[128]{};
+    bool held[128]{},releaseKey[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
     int pressed=-1, padRoll=-1;
@@ -175,16 +175,18 @@ public:
         if(menu>=0 && (key==27 || key==' ')) {menu=-1;dirty=true;}
         if(held[key]==press) return -1;
         held[key]=press;
-        if(key==' ') return press?stop:-1;
+        if(key==' ') return press?uiStop:-1;
         for(int i=0;i<16;++i) if(unsigned(keys[i])==key) {
             int n=first+i;
-            return press?n:(sustained(n)?keyOff+n:-1);
+            // The layout may change while the physical key is held.
+            if(press){releaseKey[key]=sustained(n);return n;}
+            return releaseKey[key]?keyOff+n:-1;
         }
         return -1;
     }
     template<class Send>
     void blur(Send send) {
-        for(int i=0;i<16;i++)if(held[int(keys[i])]&&sustained(first+i))send(keyOff+first+i);
+        for(int i=0;i<16;i++)if(held[int(keys[i])]&&releaseKey[int(keys[i])])send(keyOff+first+i);
         if(padRoll>=0)send(keyOff+padRoll);
         for(bool& k:held) k=false;
         input.cancel();
@@ -238,7 +240,7 @@ public:
             }
             if(keyEditor.down(x,y,right,input,book(),write))return -1;
         }
-        if(panic.contains(x,y)){menu=-1;return stop;}
+        if(panic.contains(x,y)){menu=-1;return uiStop;}
         if(menu>=0){
             if(menu==2){
                 for(int i=0;i<int(std::size(kits));++i)if(kit(i).contains(x,y))load(order[i],write);

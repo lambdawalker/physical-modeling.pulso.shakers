@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Rattle.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -31,14 +32,14 @@ class Engine {
     void resetSound() {
         for(int d=0;d<2;++d)offset[d].reset(d);
         for(int d=0;d<2;++d) {
-            played[d]={};voices[d].reset(rate,d); hits[d]=0;
+            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=0;
         }
         room={};
         room.setup(rate,1);
         clock=0;
         configure();
     }
-    pm::play::Route played[2]{};
+    pm::play::Route played[2]{},rollProfile[2]{};
     int sourceChannel[2]{};
     void excite(int d,int s,double speed,bool roll=false) {
         offset[d].begin(target,specs,depths.active);
@@ -104,6 +105,7 @@ class Engine {
         double speed=value/127.;
         bool roll=s==Roll;
         if(roll) {
+            rollProfile[d]=route;
             v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
             s=Push;
         }
@@ -137,6 +139,7 @@ public:
         patch[i]=clean(i,value);
         if(i<ModelA)overrides[i]=0;
     }
+    std::atomic<unsigned> uiCommand{0};
     void activate() {displacement.reset();depths.reset();rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}
     template<class Midi>
@@ -156,6 +159,7 @@ public:
             resetSound();
         }
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
+        if(uiCommand.exchange(0)==uiStop)resetSound();
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -173,6 +177,7 @@ public:
                 if(v.due()) excite(d,Pull,v.returnSpeed());
                 if(v.rolling>=0) {
                     if(v.next<=.00001) {
+                        played[d]=rollProfile[d];sourceChannel[d]=v.channel;
                         excite(d,v.parity?Pull:Push,v.velocity,true);
                         v.parity^=1; v.next+=interval;
                     }

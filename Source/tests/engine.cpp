@@ -164,6 +164,10 @@ static void executionKeys(){
         for(int j=0;j<3;j++)e.render(pair,16000,&off,0,48000);
         assert(e.get(HitB)==stamp);
     }
+    e.set(Executions::first+pm::play::Book::keys+stop,destination.code());
+    e.uiCommand.store(uiStop);
+    e.render(pair,16000,&event,0,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
     e.set(mapped,1);e.activate();
     e.render(pair,16000,&event,1,48000);
     for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);

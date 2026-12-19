@@ -84,6 +84,13 @@ int main(int argc,char** argv) {
         assert(p.letter(keys[i],true)==-1);
         assert(p.letter(keys[i],false)==(i%8==Roll?first+i+keyOff:-1));
     }
+    assert(p.letter(' ',true)==uiStop);
+    p.letter(' ',false);
+    int mapping=p.book().base+p.book().keyId(first);
+    p.feedback(mapping,pm::play::Route{0,6}.code());
+    assert(p.letter(keys[0],true)==first);
+    p.feedback(mapping,0);
+    assert(p.letter(keys[0],false)==keyOff+first);
     p.letter('U',true); down(pad(14));
     int released=0;
     p.blur([&](int code){assert(code==keyOff+42 || code==keyOff+50); ++released;});

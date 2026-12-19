@@ -8,6 +8,8 @@
 #include <cstdint>
 
 namespace semilla {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256;
 constexpr int maxSlots=2, first=36, stop=35;
 enum Stroke { Push, Pull, Accent, Sweep, Double, Tap, Roll, Catch, strokes };
 constexpr const char* strokeNames[]={"Push","Pull","Accent","Sweep","Double","Tap","Roll","Catch"};

@@ -28,6 +28,7 @@ struct Audio {
     }
     void play(int note) {
         if (note<0) return;
+        if(note==uiStop){silence=1;return;}
         auto cursor=write.load();
         if (cursor-read.load()==capacity) {
             if (note==stop || note>=keyOff) silence=1;
@@ -44,7 +45,7 @@ struct Audio {
         Event events[capacity];
         for (unsigned i=0; i<n; ++i) events[i]=a.queue[(start+i)%capacity];
         a.read=end;
-        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0x90,stop,108}}; }
+        if (a.silence.exchange(0)) { n=1; events[0]={0,3,{0xb0,120,0}}; }
         float l[512],r[512],*out[]={l,r};
         float* dst=reinterpret_cast<float*>(data);
         for (int left=size/8; left>0; left-=512) {
