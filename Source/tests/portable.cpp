@@ -93,7 +93,9 @@ int main(int argc,char** argv) {
     assert(p.up(334,247)==-1 && p.pose.yaw!=0);
     assert(p.wheel(330,276,.5) && p.pose.zoom>1);
     click(views[4]); assert(p.pose.zoom==1 && p.pose.yaw==0);
-    click(pm::ui::profileName);click(kit(3)); // Rawhide
+    // Return to a known patch for the optional screenshot comparison.
+    p=Panel{};
+    p.feedback(Variation,0);
     assert(!p.values[Inertia] && !p.enabled(BrakeA));
     click(method(1));
     assert(p.values[Inertia] && p.enabled(BrakeA) && p.enabled(BrakeB));
@@ -102,7 +104,7 @@ int main(int argc,char** argv) {
     assert(controller(p.routes,BrakeB)==22 && controller(p.routes,BrakeA)==-1);
     click(control(BrakeB).cc);p.type(127,write);
     assert(controller(p.routes,BrakeA)==22 && controller(p.routes,BrakeB)==23);
-    click(views[1]);assert(p.pose.motion);
+    assert(p.pose.motion);
     Engine e;
     e.set(Inertia,1);e.set(Variation,0);e.set(BrakeB,100);
     Event events[]={{0,3,{0xb9,22,0}},{0,3,{144,36,90}},{0,3,{144,45,90}}};

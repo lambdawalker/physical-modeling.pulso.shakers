@@ -34,7 +34,11 @@ Click a body to shake it, a handle or metal cap to tap, or an exposed net to pla
 - The cutaway shows a slowed replay of the grain motion. The caption and white indicator show the Brake used on that stroke. The knobs retain the panel settings. Toggle **Motion** to hide the replay in either view.
 - Only Maraca Large and Maraca Medium use Inertia. A mixed pair can use it on one hand. Other profiles and gestures, including held rolls and both halves of a Double, retain their Classic behavior.
 
+![Rawhide in Inertia mode showing the two Brake knobs and the grain cutaways](Screenshots/Inertia.png)
+
 ### MIDI example
+
+[Play the two-bar Inertia MIDI file](Demos/Inertia.mid) with Rawhide, the factory controller map, Variation off and Room at zero. The file sets Travel and the two Brake values on channel 10. Choose Inertia before starting playback. The file leaves the last controller values active until you reset them.
 
 Enable Inertia in the panel or automate its host parameter. At 120 BPM, send CC22 at 0 and CC23 at 127 before beat 1. Play 36, 37, 44, 45 on successive eighths at velocity 90. Swap the two CC values before beat 3, then repeat those notes. Controllers on any channel reach the same pair. Existing custom assignments take priority over the factory routes. CC121 clears temporary overrides.
 

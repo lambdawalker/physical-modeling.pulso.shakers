@@ -60,7 +60,9 @@ void check(const char* path, bool multi) {
     assert((*component)->query_interface(component,v3_audio_processor_iid,
                                           reinterpret_cast<void**>(&processor))==0);
     auto& proc=(*processor)->proc;
-    constexpr int frames=4096;
+    // At 96 kHz the right room tap alone takes 37.5 ms. Allow time for
+    // the hand to brake and the grains to arrive before that reflection.
+    constexpr int frames=8192;
     v3_event_list_cpp events{};
     events.list.get_event_count=[](void*)->uint32_t { return 1; };
     events.list.get_event=[](void*,int32_t,v3_event* e)->v3_result {
