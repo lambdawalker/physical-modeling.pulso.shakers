@@ -14,7 +14,8 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 mkdir -p "$root"/{DEBIAN,usr/lib/semilla-shakers/vst3,usr/share/doc/semilla}
-install -m755 packaging/debian/{config,postinst,postrm} "$root/DEBIAN/"
+install -m755 packaging/debian/config "$root/DEBIAN/"
+sh Source/vendor/pulso/common/tools/build/debian/hooks.sh "$root" Semilla semilla-shakers "$v"
 install -m644 packaging/debian/templates "$root/DEBIAN/"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: semilla-shakers
@@ -32,7 +33,7 @@ install -Dm755 Source/standalone/out/Semilla "$root/usr/lib/semilla-shakers/Semi
 install -Dm644 "$deps/linux/libSDL2-2.0.so" "$root/usr/lib/semilla-shakers/libSDL2-2.0.so.0"
 ln -s ../lib/semilla-shakers/Semilla "$root/usr/bin/semilla"
 install -Dm644 packaging/semilla.desktop "$root/usr/share/applications/semilla.desktop"
-cp -r bin/{Semilla,SemillaMulti}.vst3 "$root/usr/lib/semilla-shakers/vst3/"
+cp -r bin/{Semilla,SemillaMulti}-"$v".vst3 "$root/usr/lib/semilla-shakers/vst3/"
 cp Source/standalone/PLAY.txt "$root/usr/share/doc/semilla/"
 notices="$root/usr/share/doc/semilla/copyright"
 cat Source/standalone/out/Semilla.app/Contents/Resources/Notices.txt > "$notices"
@@ -41,4 +42,4 @@ for license in Source/DPF/LICENSE Source/DPF/dgl/src/pugl-upstream/COPYING Sourc
   cat "$license" >> "$notices"
 done
 dpkg-deb --root-owner-group --build "$root" "dist/Semilla-${v}-Linux-amd64.deb"
-uv run -m zipfile -c "dist/Semilla-$v-Linux-VST3.zip" bin/{Semilla,SemillaMulti}.vst3 "$notices" Source/standalone/PLAY.txt
+uv run -m zipfile -c "dist/Semilla-$v-Linux-VST3.zip" bin/{Semilla,SemillaMulti}-"$v".vst3 "$notices" Source/standalone/PLAY.txt

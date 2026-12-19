@@ -1,5 +1,7 @@
 # Semilla
 
+**Download Semilla** · [Windows x64 (.exe)](https://lambdawalker.github.io/physical-modeling.pulso/download/Semilla/windows/) · [macOS universal (.dmg)](https://lambdawalker.github.io/physical-modeling.pulso/download/Semilla/macos/) · [Debian / Ubuntu amd64 (.deb)](https://lambdawalker.github.io/physical-modeling.pulso/download/Semilla/linux/)
+
 [Open the Semilla guide](https://lambdawalker.github.io/physical-modeling.pulso.shakers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 A pair of physically modeled maracas and shakers for Pulso. Play each hand independently, mix any two of 16 instruments or hold a note for a tempo-synced roll. The VST3 and standalone app synthesize each stroke from collisions and resonances. They work offline without a sample library.
@@ -132,7 +134,7 @@ The [32-second comparison](Demos/Profiles.wav) uses the installed stereo VST3. E
 | 12 | Shekere | 28 | Egg Bright |
 | 14 | Cabasa Mini | 30 | Egg Pocket |
 
-To regenerate it from a local build, run `uv run Demos/compare.py bin/Semilla.vst3` with Pedalboard, mido and NumPy.
+To regenerate it from a local build, run `uv run Demos/compare.py bin/Semilla-1.3.0.vst3` with Pedalboard, mido and NumPy.
 
 ## Shape the sound
 
@@ -157,7 +159,9 @@ The table lists the factory assignments. Controllers temporarily override their 
 
 ## Installation
 
-[Download Semilla](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+Starting with **1.3.0**, each release has its own VST3 ID and filename. After a rescan, select **Semilla 1.3.0** or **Semilla Multi 1.3.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
+
+See [all Semilla releases](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases) for older versions and portable packages. The release includes `SHA256SUMS` for package verification.
 
 Choose a successful [build](https://github.com/lambdawalker/physical-modeling.pulso.shakers/actions/workflows/release.yml) and download `semilla-packages` for Linux and Windows or `semilla-macos-installer` for macOS. GitHub may require sign-in. `native-inputs` is an intermediate build archive. Version tags publish to [Releases](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases).
 
@@ -191,7 +195,7 @@ Source/standalone/out/Semilla
 
 For portable builds export `DEPS` pointing to a fresh external directory and use `Source/standalone/setup.sh` followed by `scripts/build.sh`. Setup uses uv and downloads toolchains. The portable path embeds the fonts and uses Common's software surface. After that build, run `packaging/linux-windows.sh` on Linux with NSIS and dpkg-deb. The [workflow](.github/workflows/release.yml) pins the same Common revision as the product. Its macOS job uses the native runner. Only version tags invoke release publishing.
 
-For hosted checks run `uv run Source/tests/host.py bin/Semilla.vst3`. Append `--demo` to regenerate the original phrase and its bounce in `Demos/`. Reference measurements are optional and separate from building or playing the instrument.
+For hosted checks run `uv run Source/tests/host.py bin/Semilla-1.3.0.vst3`. Append `--demo` to regenerate the original phrase and its bounce in `Demos/`. Reference measurements are optional and separate from building or playing the instrument.
 
 ## Modeling and capture
 
