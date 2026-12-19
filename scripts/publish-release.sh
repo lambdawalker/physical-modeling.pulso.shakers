@@ -5,8 +5,8 @@ tag=${1:?Expected a release tag}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release tag: $tag" >&2; exit 1; }
 repo=${GITHUB_REPOSITORY:?}
 packages=()
-for suffix in Linux-VST3.zip Linux-amd64.deb Linux-x64.tar.gz \
-              Windows-x64-Setup.exe Windows-x64.zip macOS-universal.dmg macOS-universal.zip; do
+for suffix in Linux-CLAP.zip Linux-VST3.zip Linux-amd64.deb Linux-x64.tar.gz Web-WAM.zip \
+              Windows-CLAP.zip Windows-x64-Setup.exe Windows-x64.zip macOS-CLAP.zip macOS-universal.dmg macOS-universal.zip; do
   file="Semilla-${tag#v}-$suffix"
   packages+=("$file")
   [[ -s $file ]] || { echo "Missing or empty package: $file" >&2; exit 1; }
@@ -18,7 +18,7 @@ if ! release=$(gh api "repos/$repo/releases/tags/$tag"); then
   jq -e '.status == "404"' <<<"$release" >/dev/null || exit 1
   gh release create "$tag" --repo "$repo" --verify-tag \
     --title "Semilla $tag" --generate-notes \
-    --notes 'Installers for Windows x64, Debian/Ubuntu amd64 and universal macOS include the standalone app and both VST3 plug-ins. Choose a folder scanned by your DAW. Windows is unsigned and macOS is ad hoc signed and unnotarized. See the project documentation for installation instructions.' \
+    --notes 'Installers for Windows x64, Debian/Ubuntu amd64 and universal macOS include the standalone app and stereo and Multi VST3 and CLAP plug-ins. Browser/WAM and CLAP-only ZIPs are also available. Choose a folder scanned by your DAW. Windows is unsigned and macOS is ad hoc signed and unnotarized. See the project documentation for installation instructions.' \
     "${packages[@]}" SHA256SUMS
   exit 0
 fi

@@ -18,7 +18,7 @@ printf '%s\n' "$@" >> calls
 MOCK
 chmod +x gh
 
-for file in Semilla-1.2.3-{Linux-VST3.zip,Linux-amd64.deb,Linux-x64.tar.gz,Windows-x64-Setup.exe,Windows-x64.zip,macOS-universal.dmg,macOS-universal.zip}; do
+for file in Semilla-1.2.3-{Linux-CLAP.zip,Windows-CLAP.zip,macOS-CLAP.zip,Web-WAM.zip,Linux-VST3.zip,Linux-amd64.deb,Linux-x64.tar.gz,Windows-x64-Setup.exe,Windows-x64.zip,macOS-universal.dmg,macOS-universal.zip}; do
   echo "$file" > "$file"
 done
 echo '{"status":"404"}' > response.json

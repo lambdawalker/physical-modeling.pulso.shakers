@@ -2,6 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+Var CLAPDir
 Var VSTDir
 Var OldVSTDir
 Name "Semilla"
@@ -19,7 +20,7 @@ VIAddVersionKey "LegalCopyright" "Semilla contributors"
 !define MUI_PAGE_HEADER_TEXT "Choose the VST3 folder"
 !define MUI_PAGE_HEADER_SUBTEXT "Install Semilla and Semilla Multi for your DAW."
 !define MUI_DIRECTORYPAGE_VARIABLE $VSTDir
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a writable folder your DAW scans for VST3 plug-ins. The default folder is for your Windows account. The standalone app will be installed separately."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose a writable folder your DAW scans for VST3 plug-ins. The default folder is for your Windows account. CLAP plug-ins go in $LOCALAPPDATA\Programs\Common\CLAP. The standalone app will be installed separately."
 !define MUI_DIRECTORYPAGE_TEXT_DESTINATION "VST3 plug-in folder"
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckVSTDir
 !insertmacro MUI_PAGE_DIRECTORY
@@ -30,6 +31,7 @@ VIAddVersionKey "LegalCopyright" "Semilla contributors"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Function .onInit
+  StrCpy $CLAPDir "$LOCALAPPDATA\Programs\Common\CLAP"
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "Semilla requires 64-bit Windows."
     Abort
@@ -69,6 +71,10 @@ FunctionEnd
 !macroend
 
 Section "Install"
+  SetOutPath "$CLAPDir"
+  File "..\bin\windows\Semilla-${VERSION}.clap"
+  File "..\bin\windows\SemillaMulti-${VERSION}.clap"
+  WriteRegStr HKCU "${UninstallKey}" "CLAPDir" "$CLAPDir"
   Call CheckVSTDir
   SetOutPath "$VSTDir\Semilla.vst3\Contents\x86_64-win"
   File "..\bin\windows\Semilla.vst3\Contents\x86_64-win\Semilla.vst3"
@@ -96,6 +102,11 @@ Section "Install"
   WriteRegDWORD HKCU "${UninstallKey}" "NoRepair" 1
 SectionEnd
 Section "Uninstall"
+  ReadRegStr $CLAPDir HKCU "${UninstallKey}" "CLAPDir"
+  ${If} $CLAPDir != ""
+    Delete "$CLAPDir\Semilla-${VERSION}.clap"
+    Delete "$CLAPDir\SemillaMulti-${VERSION}.clap"
+  ${EndIf}
   ReadRegStr $VSTDir HKCU "${UninstallKey}" "VST3Dir"
   ${If} $VSTDir != ""
     !insertmacro RemovePlugin "$VSTDir" Semilla

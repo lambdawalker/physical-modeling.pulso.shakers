@@ -8,6 +8,8 @@ mkdir -p dist
 for suffix in Windows-x64.zip Linux-x64.tar.gz macOS-universal.zip; do
   cp "Downloads/Semilla-$suffix" "dist/Semilla-$v-$suffix"
 done
+uv run Source/vendor/pulso/common/tools/package_clap.py . --product Semilla --platform linux
+uv run Source/vendor/pulso/common/tools/package_clap.py . --product Semilla --platform windows
 makensis -V2 "-DVERSION=$v" "-DSDL_DLL=$(realpath "$deps/win/SDL2.dll")" packaging/windows.nsi
 
 root=$(mktemp -d)
@@ -25,7 +27,7 @@ Architecture: amd64
 Maintainer: Semilla contributors <100535891+lambdawalker@users.noreply.github.com>
 Depends: debconf, libc6, libstdc++6, libgcc-s1, libasound2t64 | libasound2, libx11-6, libx11-xcb1, libxcb1, libxext6, libxrandr2, libcairo2
 Description: Semilla physical modeling shakers instrument
- Standalone application and stereo and multi-output VST3 plug-ins.
+ Standalone application and stereo and multi-output VST3 and CLAP plug-ins.
 CONTROL
 mkdir -p "$root/usr/bin"
 install -Dm755 Source/standalone/out/Semilla "$root/usr/lib/semilla-shakers/Semilla"
@@ -40,5 +42,7 @@ for license in Source/DPF/LICENSE Source/DPF/dgl/src/pugl-upstream/COPYING Sourc
   printf '\n%s\n' "$license" >> "$notices"
   cat "$license" >> "$notices"
 done
+mkdir -p "$root/usr/lib/clap"
+cp bin/{Semilla,SemillaMulti}-"$v".clap "$root/usr/lib/clap/"
 dpkg-deb --root-owner-group --build "$root" "dist/Semilla-${v}-Linux-amd64.deb"
 uv run -m zipfile -c "dist/Semilla-$v-Linux-VST3.zip" bin/{Semilla,SemillaMulti}.vst3 "$notices" Source/standalone/PLAY.txt
