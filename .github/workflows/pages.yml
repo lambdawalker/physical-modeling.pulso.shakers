@@ -48,7 +48,7 @@ jobs:
         run: uv run .page-tools/tools/pages/build.py Semilla --art Source/vendor/pulso/art
       - name: Build playable browser instrument
         run: |
-          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art
+          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art Source/vendor/bgfx
           Source/vendor/pulso/common/tools/web/setup.sh "$RUNNER_TEMP/web-toolchain"
           source "$RUNNER_TEMP/web-toolchain/emsdk/emsdk_env.sh"
           scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk" --output _site/play
