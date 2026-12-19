@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
 #include <pm/dsp/performance.hpp>
 #include "Profiles.hpp"
 #include <algorithm>
@@ -25,7 +26,8 @@ enum ParameterId {
     mapStart, depthStart=mapStart+ModelA
 };
 using Depths=pm::dsp::DepthBank<depthStart,1,PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,Travel,Hardness,Bounce,Grip>;
-constexpr int total=Depths::end;
+using Executions=pm::play::Library<pm::play::Semilla,Depths::end>;
+constexpr int total=Executions::end;
 constexpr int depthId(int i){return Depths::id(i);}
 
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
@@ -78,6 +80,7 @@ constexpr Kit kits[]={
 };
 constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB;}
 inline float clean(unsigned i,float v){
+    if(i>=Executions::first)return i<total?Executions::clean(i,v):0;
     if(i>=depthStart)return Depths::clean(i,v);
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];

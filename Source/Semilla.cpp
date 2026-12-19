@@ -27,6 +27,8 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        auto& executionParam=p;
+#include <pm/play/parameter.inc>
         if(i>=depthStart){
             int field=Depths::source(i);
             bool map=Depths::mapping(i);

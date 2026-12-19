@@ -28,7 +28,7 @@ class Editor final : public UI {
         if(note>=keyOff) sendNote(0,note-keyOff,0);
         else {
             sendNote(0,note,108);
-            if(!isRoll(note)) sendNote(0,note,0);
+            if(!panel.sustained(note)) sendNote(0,note,0);
         }
         return true;
     }

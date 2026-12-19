@@ -8,6 +8,7 @@
 #endif
 #include "../Engine.hpp"
 #include "../Draw.hpp"
+#include <pm/play/standalone.hpp>
 #include <SDL.h>
 #include <atomic>
 #include <memory>
@@ -85,6 +86,12 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
+    pm::play::LocalMap<Executions> layout;
+    if(!test){
+        char* folder=SDL_GetPrefPath("Pulso","Semilla");
+        layout.load(folder,write);
+        SDL_free(folder);
+    }
     SDL_PauseAudioDevice(device,0);
     Uint32 start=SDL_GetTicks();
     if (test) audio->play(p.letter('q',true));
@@ -162,6 +169,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
+    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;

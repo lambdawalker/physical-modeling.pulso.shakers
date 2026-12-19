@@ -63,6 +63,8 @@ public:
         const int controls[]={Travel,Hardness,Grip};
         return controls[j-1];
     }
+    pm::ui::KeyEditor keyEditor;
+    pm::play::Book book()const{return Executions::book(depths,2);}
     float depths[total]{};
     int depthCC(int id)const{
         return Depths::depth(id)?int(depths[Depths::map(id)])-1:controller(routes,id);
@@ -82,6 +84,7 @@ public:
         for(int j:{PitchA,FillA,PitchB,FillB})write(j,defaults[j]);
     }
     template<class Write>void type(unsigned key,Write write){
+        if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         dirty=true;
         // A roll rate is a musical division. Accept the label or its denominator.
         if(input.editing(Division,pm::ui::Entry::Value)){
@@ -162,6 +165,10 @@ public:
         }
         dirty=true;
     }
+    bool sustained(int note)const{
+        auto r=book().route(note);
+        return r.assigned()?book().read(r)[pm::play::Gesture]==Roll:!r.silent()&&isRoll(note);
+    }
     int letter(unsigned key,bool press) {
         if (key>=128) return -1;
         key=unsigned(std::tolower(int(key)));
@@ -171,16 +178,17 @@ public:
         if(key==' ') return press?stop:-1;
         for(int i=0;i<16;++i) if(unsigned(keys[i])==key) {
             int n=first+i;
-            return press?n:(isRoll(n)?keyOff+n:-1);
+            return press?n:(sustained(n)?keyOff+n:-1);
         }
         return -1;
     }
     template<class Send>
     void blur(Send send) {
-        for(int i:{int(Roll),int(strokes+Roll)}) if(held[int(keys[i])] || padRoll==first+i) send(keyOff+first+i);
+        for(int i=0;i<16;i++)if(held[int(keys[i])]&&sustained(first+i))send(keyOff+first+i);
+        if(padRoll>=0)send(keyOff+padRoll);
         for(bool& k:held) k=false;
         input.cancel();
-        cancelPiano();drag=pressed=padRoll=menu=hover=-1;
+        keyEditor.drag=-1;cancelPiano();drag=pressed=padRoll=menu=hover=-1;
         rotating=false;dirty=true;
     }
     int surface(int x,int y) const {
@@ -189,6 +197,7 @@ public:
     }
     template<class Write>
     void move(int x,int y, Write write) {
+        if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(menu>=0) {
             int k=-1;
             if(menu==2){
@@ -221,6 +230,14 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
+        if(menu<0){
+            if(int midi=keyboard().configAt(x,y);midi>=0){
+                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
+
+                return -1;
+            }
+            if(keyEditor.down(x,y,right,input,book(),write))return -1;
+        }
         if(panic.contains(x,y)){menu=-1;return stop;}
         if(menu>=0){
             if(menu==2){
@@ -302,11 +319,11 @@ public:
         int n=pm::ui::dockName.contains(x,y)?padIndex():surface(x,y);
         if (n<0) return -1;
         if (right && !pad(n).contains(x,y)) n=(n/strokes)*strokes+Catch;
-        if(n%8==Roll) padRoll=first+n;
+        if(sustained(first+n)) padRoll=first+n;
         return first+n;
     }
     int hold(Clock::time_point now) {
-        if(!scrolling && isRoll(pianoNote) && padRoll<0 &&
+        if(!scrolling && sustained(pianoNote) && padRoll<0 &&
            now-pianoStart>std::chrono::milliseconds(105)) {
             padRoll=pianoNote;
             pianoNote=-1;
@@ -315,15 +332,20 @@ public:
         return -1;
     }
     int up(int x,int y) {
+        keyEditor.drag=-1;
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
             note=first+pressed;
         drag=pressed=-1; rotating=false; dirty=true;
         if(padRoll>=0) {note=keyOff+padRoll;padRoll=-1;return note;}
         // For a drag-scroll keyboard the down gesture is deliberately silent.
+        if(book().route(note).assigned()){
+            if(sustained(note))return -1; // A roll starts after the hold threshold.
+            return note;
+        }
         // A tapped roll key plays a pair. Keys, pads and MIDI support holds.
         if(isRoll(note)) note=note-Roll+Double;
-        return note==stop || action(note)>=0 ? note : -1;
+        return note==stop || action(note)>=0 || book().route(note).assigned() ? note : -1;
     }
 };
 } // namespace semilla

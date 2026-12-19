@@ -1,5 +1,16 @@
 Semilla 1.0.0   •   Pulso maracas and shakers
 
+Execution profiles
+Click the small rectangle above any key to choose its destination and
+execution. Match the key tip to the selector color. Click the key to play.
+Studio starts live. Rock, Cha-cha, Salsa and Timba suggest assignments
+for C2–B2 (MIDI 36–47). Copy before editing a single key independently.
+Default restores the key. Reset twice restores a shared execution.
+On Position, set the offset and the two radii. Zero disables variation.
+Switches use CC102/103 for distance and CC112/113 at 64 or higher
+for negative movement. Bipolar centers CC102/103 at 64. Separate
+subtracts CC112/113 from CC102/103. CC121 clears movement.
+
 Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the
 gesture name to audition the selected hand. Humanize retains the coupled
 grain, timing and energy differences of earlier presets. Set it to zero to

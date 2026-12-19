@@ -145,7 +145,31 @@ void cost() {
     }
 }
 } // namespace
+static void executionKeys(){
+    Engine e;
+    pm::play::Route destination{1,0};
+    int mapped=Executions::first+pm::play::Book::keys+126;
+    e.set(mapped,destination.code());
+    assert(e.get(mapped)==destination.code());
+    std::vector<float> l(16000),r(16000);float* pair[]={l.data(),r.data()};
+    auto event=hit(0,126);e.render(pair,16000,&event,1,48000);
+    double energy=0;
+    for(int i=0;i<16000;i++)energy+=l[i]*l[i]+r[i]*r[i];
+    assert(std::isfinite(energy)&&energy>0);
+    e.set(mapped,pm::play::Route{destination.part,6}.code());
+    {
+        auto on=hit(0,126);e.render(pair,16000,&on,1,48000);
+        auto off=hit(0,126,0);e.render(pair,16000,&off,1,48000);
+        auto stamp=e.get(HitB);
+        for(int j=0;j<3;j++)e.render(pair,16000,&off,0,48000);
+        assert(e.get(HitB)==stamp);
+    }
+    e.set(mapped,1);e.activate();
+    e.render(pair,16000,&event,1,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+}
 int main() {
+    executionKeys();
     checkControls(); phrase();
     for(double sr:{22050.,44100.,48000.,96000.,192000.}) {
         for(bool high:{false,true}) {

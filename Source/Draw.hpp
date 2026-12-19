@@ -266,8 +266,8 @@ class Draw {
             if(k<0)return {n,0,nullptr,false,true};
             const auto& f=panel.flashes[k/8];
             char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected};
-        });
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected,k/8};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
@@ -286,7 +286,11 @@ public:
         for(int d=0;d<2;++d)
             strip.draw(g,d,panel.selected,2,codes[int(panel.values[ModelA+d])],float(panel.flashes[d].intensity(now)),parts[d]);
         g.button(panic,"Stop   /   Space");
-        if(panel.menu<0){stage();controls();}
+        if(panel.menu<0){
+            stage();
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else controls();
+        }
         triggers();menu();
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);
