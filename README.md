@@ -128,7 +128,7 @@ The [32-second comparison](Demos/Profiles.wav) uses the installed stereo VST3. E
 | 12 | Shekere | 28 | Egg Bright |
 | 14 | Cabasa Mini | 30 | Egg Pocket |
 
-To regenerate it from a local build, run `python3 Demos/compare.py bin/Semilla.vst3` with Pedalboard, mido and NumPy.
+To regenerate it from a local build, run `uv run Demos/compare.py bin/Semilla.vst3` with Pedalboard, mido and NumPy.
 
 ## Shape the sound
 
@@ -165,6 +165,8 @@ Choose **Semilla** for the full stereo mix. **Semilla Multi** uses three stereo 
 
 ## Build
 
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for the Python tools. Run scripts with `uv run`. The first run can download the interpreter and dependencies declared in each script.
+
 Clone the product and its pinned [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art/blob/main/include/pulso/art/shakers.hpp) dependencies together. For an existing checkout, use `git submodule update --init --recursive`.
 
 ```sh
@@ -172,20 +174,20 @@ git clone --recurse-submodules --shallow-submodules https://github.com/lambdawal
 cd Semilla
 ```
 
-Build on Linux with GNU Make, a C++20 compiler, Python 3, pkg-config, Cairo, X11 and SDL2 development headers.
+Build on Linux with GNU Make, a C++20 compiler, `uv`, pkg-config, Cairo, X11 and SDL2 development headers.
 
 ```sh
 make -C Source -j4 vst3
 make -C Source -j4 MULTI=1 vst3
 Source/standalone/build.sh
-python3 scripts/check-vst3.py bin
+uv run scripts/check-vst3.py bin
 scripts/test.sh
 Source/standalone/out/Semilla
 ```
 
 For portable builds export `DEPS` pointing to a fresh external directory and use `Source/standalone/setup.sh` followed by `scripts/build.sh`. Setup uses uv and downloads toolchains. The portable path embeds the fonts and uses Common's software surface. After that build, run `packaging/linux-windows.sh` on Linux with NSIS and dpkg-deb. The [workflow](.github/workflows/release.yml) pins the same Common revision as the product. Its macOS job uses the native runner. Only version tags invoke release publishing.
 
-For hosted checks install Pedalboard, mido and NumPy. Run `python3 Source/tests/host.py bin/Semilla.vst3`. Append `--demo` to regenerate the original phrase and its bounce in `Demos/`. Reference measurements are optional and separate from building or playing the instrument.
+For hosted checks run `uv run Source/tests/host.py bin/Semilla.vst3`. Append `--demo` to regenerate the original phrase and its bounce in `Demos/`. Reference measurements are optional and separate from building or playing the instrument.
 
 ## Modeling and capture
 

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Load the two trusted Semilla bundles from an installation directory."""
 from pathlib import Path
 import subprocess
