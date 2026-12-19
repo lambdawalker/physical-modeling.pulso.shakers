@@ -47,3 +47,17 @@ In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. Use CC121
 to return to the panel values. Semilla Multi sends the dry left hand to
 outputs 1-2, dry right to 3-4 and stereo room to 5-6. Use regular Semilla
 for the stereo mix.
+
+MICROPHONES, EFFECTS AND 3D NAVIGATION
+
+Open Mic + FX in the upper left of the viewport. One microphone covers the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
+
+- Dynamic emphasizes the impact and body of a hit.
+- Condenser brings out the first edge and high-frequency detail.
+- Ribbon rounds the attack and adds warmth at close range.
+
+Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use Bypass FX to compare processing while keeping the mic and the existing room sound.
+
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero.
+
+In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.

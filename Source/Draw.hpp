@@ -206,7 +206,7 @@ class Draw {
             snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
         } else text(viewport.cx(),449,"Click to shake    ·    Hold U or J to roll",15,ink,1,true);
-        text(viewport.cx(),482,pose.threeD ? "Drag to rotate    ·    Wheel to zoom    ·    Right-click to catch"
+        text(viewport.cx(),482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
             : "Right-click to catch    ·    Drag the keyboard to scroll",13,muted,1);
     }
     void controls(){
@@ -292,6 +292,7 @@ public:
             else controls();
         }
         triggers();menu();
+        if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);
 #endif

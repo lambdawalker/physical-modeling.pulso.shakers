@@ -6,6 +6,20 @@ A pair of physically modeled maracas and shakers for Pulso. Play each hand indep
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)
 
+## Microphones, effects and 3D navigation
+
+Open **Mic + FX** in the upper left of the viewport. One microphone covers the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
+
+- **Dynamic** emphasizes the impact and body of a hit.
+- **Condenser** brings out the first edge and high-frequency detail.
+- **Ribbon** rounds the attack and adds warmth at close range.
+
+Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
+
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
+
+In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
+
 ## Execution profiles
 
 Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.

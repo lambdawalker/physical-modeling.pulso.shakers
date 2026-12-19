@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoUI.hpp"
+#include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Draw.hpp"
 
 START_NAMESPACE_DISTRHO
@@ -33,11 +34,36 @@ class Editor final : public UI {
         }
         return true;
     }
-    void parameterChanged(uint32_t i,float v) override { panel.feedback(i,v); }
+
+    int studioEdit=-1;
+    void endStudio(){
+        if(studioEdit>=0)editParameter(studioEdit,false);
+        studioEdit=-1;
+    }
+    void writeStudio(int i,float v){
+        if(studioEdit!=i){endStudio();editParameter(i,true);studioEdit=i;}
+        parameterChanged(i,v);setParameterValue(i,v);
+        if(panel.studioPanel.drag<0)endStudio();
+    }
+    void parameterChanged(uint32_t i,float v) override {
+        if(i>=total){
+            panel.studioPanel.values.set(i-total,v);
+            panel.dirty=true;repaint();return;
+        }
+        panel.feedback(i,v);
+    }
     void uiFocus(bool focus,CrossingMode) override {
+        if(!focus){endStudio();panel.studioPanel.blur();}
         if (!focus) { finish(); panel.blur([this](int note){play(note);}); }
     }
     bool onKeyboard(const KeyboardEvent& e) override {
+        if(e.press&&!panel.input.active()&&panel.stripVisible()&&
+           !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))&&
+           panel.studioPanel.key(panel.pose,panel.pose.threeD,e.key==kKeyHome,
+               pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
+               [this](int i,float v){writeStudio(i,v);})){
+            panel.cameraChanged();repaint();return true;
+        }
         if (e.press && (e.mod&(kModifierAlt|kModifierControl|kModifierSuper))) return false;
         if(panel.input.active()&&e.press){
             panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
@@ -48,13 +74,24 @@ class Editor final : public UI {
     }
     bool onMouse(const MouseEvent& e) override {
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+        if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible(),panel.pose.threeD,x,y,e.press,
+                           e.button==kMouseButtonMiddle,e.mod&kModifierShift,e.mod&kModifierControl,
+                           [this](int i,float v){writeStudio(i,v);})){
+            if(e.press)panel.input.cancel();
+            else endStudio();
+            panel.dirty=true;repaint();return true;
+        }
         finish();
-        if (e.press) play(panel.down(x,y,e.button==3,[this](int i,float v){write(i,v);}));
+        if (e.press) play(panel.down(x,y,e.button==kMouseButtonRight,[this](int i,float v){write(i,v);}));
         else play(panel.up(x,y));
         repaint();
         return true;
     }
     bool onMotion(const MotionEvent& e) override {
+        int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+        if(panel.studioPanel.move(panel.pose,x,y,[this](int i,float v){writeStudio(i,v);})){
+            panel.cameraChanged();repaint();return true;
+        }
         panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                    [this](int i,float v){write(i,v);});
         return panel.drag!=-1 || panel.scrolling || panel.movingCamera();

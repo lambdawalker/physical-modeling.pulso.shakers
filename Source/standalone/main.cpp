@@ -19,11 +19,12 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total]{}, hits[2]{};
+    std::atomic<float> controls[total+pm::dsp::studio::count]{}, hits[2]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
     Audio() {
+        for(int j=0;j<pm::dsp::studio::count;++j)controls[total+j]=engine.studio.get(j);
         for (int i=0; i<count; ++i) controls[i]=defaults[i];
     }
     void play(int note) {
@@ -40,6 +41,7 @@ struct Audio {
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
         for (int i=0; i<count; ++i) a.engine.set(i,a.controls[i].load());
+        for(int j=0;j<pm::dsp::studio::count;++j)a.engine.studio.set(j,a.controls[total+j].load());
         for(int i=mapStart;i<total;++i)a.engine.set(i,a.controls[i].load());
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
@@ -84,6 +86,10 @@ int main(int argc,char** argv) {
     Portable output;
 #endif
     auto write=[&](int i,float value) {
+        if(i>=total){
+            p.studioPanel.values.set(i-total,value);audio->controls[i]=p.studioPanel.values.get(i-total);
+            p.dirty=true;return;
+        }
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
@@ -107,7 +113,21 @@ int main(int argc,char** argv) {
         auto y=[&](int v){return canvas.localY(v*double(canvas.h)/std::max(1,h));};
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
-            switch (e.type) {
+            if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST)p.studioPanel.blur();
+            if(e.type==SDL_KEYDOWN&&!p.input.active()&&p.stripVisible()&&
+               !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&
+               p.studioPanel.key(p.pose,p.pose.threeD,e.key.keysym.sym==SDLK_HOME,
+                    pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write)){
+                p.cameraChanged();
+            }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
+                     p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,
+                         x(e.button.x),y(e.button.y),e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
+                         SDL_GetModState()&KMOD_SHIFT,SDL_GetModState()&KMOD_CTRL,write)){
+                if(e.type==SDL_MOUSEBUTTONDOWN)p.input.cancel();
+                p.dirty=true;
+            }else if(e.type==SDL_MOUSEMOTION&&p.studioPanel.move(p.pose,x(e.motion.x),y(e.motion.y),write)){
+                p.cameraChanged();
+            }else switch (e.type) {
             case SDL_QUIT: running=false; break;
             case SDL_WINDOWEVENT:
                 if (e.window.event==SDL_WINDOWEVENT_FOCUS_LOST) p.blur([&](int n){audio->play(n);});

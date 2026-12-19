@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Scene.hpp"
 #include "Controls.hpp"
 #include <chrono>
@@ -57,6 +58,13 @@ class Panel:public pm::ui::PairPiano {
     bool rotating=false;
     void rebuild() { scene.update(pose); dirty=true; }
 public:
+    pm::ui::StudioPanel studioPanel{total,viewport,true,.6f,1.8f};
+    bool stripVisible()const{return menu<0&&!keyEditor.open();}
+    pm::ui::MicStrip micStrip()const{
+        return studioPanel.pair();
+    }
+    void cameraChanged(){rebuild();}
+
     Scene scene;
     Patch values=defaults;
     int quick(int j) const{
