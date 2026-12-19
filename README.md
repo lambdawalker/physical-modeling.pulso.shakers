@@ -193,4 +193,4 @@ Open **Model + I/O** next to **Mic + FX**. The original grain flight, shell and 
 
 **Semilla Multi** starts on **One mix**. Only the first stereo pair sounds. In Outputs, click the route to switch to **By instrument** for the existing part pairs and Room on pair 3, or **By mic** to add the B capsules on pairs 4–5. The Multi build exposes 5 pairs. Enable the corresponding returns in your DAW and try the Live stage preset to activate both pickups. Use By instrument when reopening a project that used the previous split layout.
 
-See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/bae2f94de1e07d643bd9c2408ab6ec8517ee1a11/docs/Modeling.md).
+See the [model controls, supported features and WAV import guide](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/d36d014012ea8f4ba8f925c6e9da863bcc27d4d4/docs/Modeling.md).
