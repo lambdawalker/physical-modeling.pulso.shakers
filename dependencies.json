@@ -1,0 +1,10 @@
+{
+  "common": {
+    "version": "1.0.0",
+    "commit": "a01391b1c4d97d00c44a41f5ddcd12028b552666"
+  },
+  "art": {
+    "version": "1.0.0",
+    "commit": "5c77963632bfb932cb47a46a8427b4f267616af8"
+  }
+}
