@@ -211,7 +211,7 @@ class Draw {
     }
     void controls(){
         static constexpr const char* names[]={"Pitch","Fill","Pan","Level","Travel","Hardness","Rebound",
-                                             "Grip","Variation","Roll rate","Room","Output"};
+                                             "Grip","Humanize","Roll rate","Room","Output"};
         g.frame({660,74,444,436},theme::surface,11);
         for(int j=1;j<4;++j)box({672,74+j*108,420,1},edge);
         for(int d=0;d<2;++d){
@@ -220,12 +220,15 @@ class Draw {
             text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?mint:muted,0,true);
         }
         for(int i=0;i<ModelA;++i){
+
+            int var=depthId(i);
+            if(var>=0)control(i,true).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.depthCC(var));
             auto dial=control(i);
             auto s=specs[i];
             auto value=panel.values[i];
             text(dial.knob.cx(),dial.cc.y-5,names[i<8?i%4:i-4],12,ink,1,true);
             dial.paint(g,panel.input,i,value,s.lo,s.hi,units(i),controller(panel.routes,i),
-                       i==Variation?mint:amber);
+                       amber);
             if(i==Division){
                 box(dial.value,theme::surface);
                 if(panel.input.editing(i,pm::ui::Entry::Value))
@@ -233,7 +236,6 @@ class Draw {
                 else g.center(dial.value,divisions[int(value)],amber,pm::ui::mono);
             }
         }
-        pm::ui::paintSwitch(g,variationSwitch,panel.values[Variation]>0);
     }
     void triggers(){
         for(int n=0;n<16;++n){
@@ -249,7 +251,14 @@ class Draw {
             text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
         }
         int current=panel.padIndex();
-        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])));
+        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
+        const char* labels[]={"Travel","Hardness","Grip"};
+        for(int j=1;j<4;++j){
+            int i=panel.quick(j),var=depthId(i);
+            if(var<0)continue;
+            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
+                              units(i),var,panel.get(var));
+        }
         panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
             constexpr const char* symbols[]={"P","L","A","S","D","T","R","X"};
             int k=action(n);
@@ -257,8 +266,8 @@ class Draw {
             if(k<0)return {n,0,nullptr,false,true};
             const auto& f=panel.flashes[k/8];
             char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected};
-        });
+            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected,k/8};
+        },panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
@@ -277,7 +286,11 @@ public:
         for(int d=0;d<2;++d)
             strip.draw(g,d,panel.selected,2,codes[int(panel.values[ModelA+d])],float(panel.flashes[d].intensity(now)),parts[d]);
         g.button(panic,"Stop   /   Space");
-        if(panel.menu<0){stage();controls();}
+        if(panel.menu<0){
+            stage();
+            if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
+            else controls();
+        }
         triggers();menu();
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);

@@ -25,10 +25,11 @@ class Editor final : public UI {
     }
     bool play(int note) {
         if (note<0) return false;
+        if(note==uiStop){setState("stopPlayback","1");return true;}
         if(note>=keyOff) sendNote(0,note-keyOff,0);
         else {
             sendNote(0,note,108);
-            if(!isRoll(note)) sendNote(0,note,0);
+            if(!panel.sustained(note)) sendNote(0,note,0);
         }
         return true;
     }
@@ -56,7 +57,7 @@ class Editor final : public UI {
     bool onMotion(const MotionEvent& e) override {
         panel.move(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                    [this](int i,float v){write(i,v);});
-        return panel.drag>=0 || panel.scrolling || panel.movingCamera();
+        return panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),

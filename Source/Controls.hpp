@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
+#include <pm/dsp/performance.hpp>
 #include "Profiles.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 namespace semilla {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256;
 constexpr int maxSlots=2, first=36, stop=35;
 enum Stroke { Push, Pull, Accent, Sweep, Double, Tap, Roll, Catch, strokes };
 constexpr const char* strokeNames[]={"Push","Pull","Accent","Sweep","Double","Tap","Roll","Catch"};
@@ -21,8 +25,13 @@ enum ParameterId {
     Travel, Hardness, Bounce, Grip, Variation, Division, Room, Master,
     ModelA, ModelB, count, HitA=count, HitB,
     // Keep existing parameter and output indices stable on host recall.
-    mapStart, total=mapStart+ModelA
+    mapStart, depthStart=mapStart+ModelA
 };
+using Depths=pm::dsp::DepthBank<depthStart,1,PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,Travel,Hardness,Bounce,Grip>;
+using Executions=pm::play::Library<pm::play::Semilla,Depths::end>;
+constexpr int total=Executions::end;
+constexpr int depthId(int i){return Depths::id(i);}
+
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
 struct Spec {
@@ -43,7 +52,7 @@ constexpr Spec specs[]={
     {"Hardness","hardness","%",0,100,50},
     {"Rebound","rebound","%",0,100,45},
     {"Grip","grip","%",0,100,0},
-    {"Variation","variation","%",0,100,42},
+    {"Humanize","variation","%",0,100,42},
     {"Roll rate","division","",0,4,2},
     {"Room","room","%",0,100,11},
     {"Output","output","dB",-36,6,-3},
@@ -73,6 +82,8 @@ constexpr Kit kits[]={
 };
 constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB;}
 inline float clean(unsigned i,float v){
+    if(i>=Executions::first)return i<total?Executions::clean(i,v):0;
+    if(i>=depthStart)return Depths::clean(i,v);
     if(i>=mapStart)return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;

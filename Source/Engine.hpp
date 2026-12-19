@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <atomic>
 #include "Rattle.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -8,6 +9,13 @@
 namespace semilla {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
+    std::array<float,total> executionData{};
+    pm::play::Controls displacement;
+    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::Offsets<Depths,count> offset[2];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Rattle voices[2];
     pm::dsp::Room room;
     std::array<double,count> current{};
@@ -19,20 +27,33 @@ class Engine {
     double beatSamples=0;
     void configure() {
         for(int d=0;d<2;++d)
-            voices[d].configure(int(patch[ModelA+d]),current[4*d],current[Grip]*.01);
+            voices[d].configure(int(patch[ModelA+d]),live(d,4*d),live(d,Grip)*.01);
     }
     void resetSound() {
+        for(int d=0;d<2;++d)offset[d].reset(d);
         for(int d=0;d<2;++d) {
-            voices[d].reset(rate,d); hits[d]=0;
+            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=0;
         }
         room={};
         room.setup(rate,1);
         clock=0;
         configure();
     }
+    pm::play::Route played[2]{},rollProfile[2]{};
+    int sourceChannel[2]{};
     void excite(int d,int s,double speed,bool roll=false) {
-        double span=voices[d].strike(s,speed,target[4*d+1]*.01,
-                 target[Travel]*.01,target[Bounce]*.01,target[Variation]*.01);
+        offset[d].begin(target,specs,depths.active);
+        if(played[d].assigned()){
+            auto p=displacement.strike(book(),played[d],sourceChannel[d],offset[d].rng);
+            auto& delta=offset[d].delta;
+            delta[Travel]=100.*p[pm::play::X]/127.-target[Travel];
+            delta[Hardness]=100.*p[pm::play::Y]/127.-target[Hardness];
+            delta[Grip]=p[pm::play::Pressure]-target[Grip];
+            delta[Bounce]=p[pm::play::Release]-target[Bounce];
+        }
+        auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
+        double span=voices[d].strike(s,speed,hit(4*d+1),
+                 hit(Travel),hit(Bounce),target[Variation]*.01);
         // One exact 24-bit UI value carries a sequence, held-roll flag,
         // flight time, velocity and the actual direction of contact.
         hits[d]=float(((++serial&31)<<19)|(unsigned(roll)<<18)|(unsigned(span+.5)<<10)|
@@ -54,6 +75,8 @@ class Engine {
         int status=data[0]&240,channel=data[0]&15,key=data[1],value=data[2];
         if(key>127 || value>127) return;
         if(status==0xb0) {
+            displacement.receive(book().mode(),channel,key,value);
+            if(depths.control(key,value))return;
             if(key==121)overrides.fill(0);
             else if(key==120||key==123){resetSound();return;}
             else {
@@ -67,18 +90,22 @@ class Engine {
             return;
         }
         if(status!=0x90 && status!=0x80) return;
-        if(key==stop && status==0x90 && value){resetSound(); return;}
-        int n=action(key);
-        if(n<0) return;
-        int d=n/strokes,s=n%strokes;
-        auto& v=voices[d];
-        if(!value || status==0x80) {
-            if(v.rolling==key && v.channel==channel) v.rolling=-1;
+        if(!value||status==0x80){
+            for(auto& v:voices)if(v.rolling==key&&v.channel==channel)v.rolling=-1;
             return;
         }
+        auto route=book().route(key);
+        if(route.silent())return;
+        if(key==stop&&!route.assigned()){resetSound();return;}
+        int n=route.assigned()?route.part*strokes+book().read(route)[pm::play::Gesture]:action(key);
+        if(n<0)return;
+        int d=n/strokes,s=n%strokes;
+        auto& v=voices[d];
+        played[d]=route;sourceChannel[d]=channel;
         double speed=value/127.;
         bool roll=s==Roll;
         if(roll) {
+            rollProfile[d]=route;
             v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
             s=Push;
         }
@@ -91,10 +118,14 @@ class Engine {
 public:
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i>=Executions::first)return i<total?executionData[i]:0;
+        if(i>=depthStart)return i<total?depths.patch[i]:0;
         if(i>=mapStart)return i<total?routes[i-mapStart]:0;
         return i<count?patch[i]:hits[i-count];
     }
     void set(unsigned i,float value) {
+        if(i>=Executions::first){if(i<total)executionData[i]=Executions::clean(i,value);return;}
+        if(i>=depthStart){depths.set(i,value);return;}
         if(i>=mapStart&&i<total){
             int code=int(clean(i,value));
             if(routes[i-mapStart]!=code){
@@ -108,7 +139,8 @@ public:
         patch[i]=clean(i,value);
         if(i<ModelA)overrides[i]=0;
     }
-    void activate() {rate=0;}
+    std::atomic<unsigned> uiCommand{0};
+    void activate() {displacement.reset();depths.reset();rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}
     template<class Midi>
     void render(float** outputs,unsigned frames,const Midi* events,unsigned size,
@@ -127,6 +159,7 @@ public:
             resetSound();
         }
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
+        if(uiCommand.exchange(0)==uiStop)resetSound();
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -144,13 +177,14 @@ public:
                 if(v.due()) excite(d,Pull,v.returnSpeed());
                 if(v.rolling>=0) {
                     if(v.next<=.00001) {
+                        played[d]=rollProfile[d];sourceChannel[d]=v.channel;
                         excite(d,v.parity?Pull:Push,v.velocity,true);
                         v.parity^=1; v.next+=interval;
                     }
                     --v.next;
                 }
-                double x=v.tick(current[Hardness]*.01)*current[d*4+3]*.0065;
-                double pan=current[d*4+2]*.01;
+                double x=v.tick(live(d,Hardness)*.01)*live(d,d*4+3)*.0065;
+                double pan=live(d,d*4+2)*.01;
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {

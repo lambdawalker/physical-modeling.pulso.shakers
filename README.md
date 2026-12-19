@@ -6,6 +6,34 @@ A pair of physically modeled maracas and shakers for Pulso. Play each hand indep
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)
 
+## Execution profiles
+
+Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+
+**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+
+Select a hand and a motion. X controls travel and Y controls impact hardness (Force). Grip and bounce shape the return. In **Cha-cha**, alternate C2 and D2 for push and pull on the left and E2 and F2 for the right.
+
+- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
+- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
+- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+
+### MIDI input for assigned keys
+
+| Mode | X | Y |
+| --- | --- | --- |
+| Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
+| Bipolar | CC102 − 64 | CC103 − 64 |
+| Separate | CC102 − CC112 | CC103 − CC113 |
+
+Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone saves the layout and execution bank in execution-v1.txt under the app preferences on exit.
+
+## Playing controls
+
+Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the gesture name to audition the selected hand. Humanize retains the coupled grain, timing and energy differences of earlier presets. Set it to zero to hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
 ## Play
 
 Start with **Rawhide**. Alternate **Q A W S**, then play **E S Q F**. Hold **U** and add accents with **D**. Release U and listen for the grains settling. **Space** stops both hands and the room. A host may reserve typing keys, so the buttons and MIDI notes also work.
@@ -71,7 +99,7 @@ Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means un
 | Hardness · CC21 | Change the balance of low and high modes during a stroke. |
 | Rebound | Change energy retained through successive impacts. |
 | Grip · CC1 | Add damping during a stroke. Try raising the wheel during a sweep. |
-| Variation | Vary travel by the selected fraction of its full range, bounded at 0 and 100. For example, at 60 travel and 25% variation each hit uses 35–85. Nonzero variation can sound wider in older sessions. The switch between Travel and Variation restores the depth when up and bypasses it when down. Zero repeats isolated strokes deterministically. |
+| Humanize | Vary grain positions, travel, strength and tone together. Set this and the teal rings to zero for repeatable isolated strokes. |
 | Roll rate | Select eighths, eighth triplets, sixteenths, sixteenth triplets or thirty-seconds. |
 | Room and Output | Set the stereo room send and overall level. |
 
