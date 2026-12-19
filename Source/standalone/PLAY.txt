@@ -1,12 +1,35 @@
 Semilla 1.0.0   •   Pulso maracas and shakers
 
+Execution profiles
+Click the small rectangle above any key to choose its destination and
+execution. Match the key tip to the selector color. Click the key to play.
+Studio starts live. Rock, Cha-cha, Salsa and Timba suggest assignments
+for C2–B2 (MIDI 36–47). Copy before editing a single key independently.
+Default restores the key. Reset twice restores a shared execution.
+On Position, set the offset and the two radii. Zero disables variation.
+Switches use CC102/103 for distance and CC112/113 at 64 or higher
+for negative movement. Bipolar centers CC102/103 at 64. Separate
+subtracts CC112/113 from CC102/103. CC121 clears movement.
+
+Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the
+gesture name to audition the selected hand. Humanize retains the coupled
+grain, timing and energy differences of earlier presets. Set it to zero to
+hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer
+ring to change its variation, or click either number to type. At 0% the
+ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35
+to 85. The engine picks a new value for each strike or movement and leaves
+the knob at its base setting.
+
 Start with Rawhide and play Q A W S, then E S Q F. Left and right are
 independent hands. Choose either profile name to mix the 16 instruments.
 Click on a body, tap a handle or play the pads. Drag the scene to turn it,
 scroll to zoom, or disable 3D for two large pads. Right-click to catch.
 
-Choose Inertia above the models for Maraca Large or Medium. Turn Variation
-off, set left Brake to 0% and right Brake to 100%, then play Q W A S.
+Choose Inertia above the models for Maraca Large or Medium. Set Humanize
+and the variation rings to 0%. Set left Brake to 0% and right Brake to 100%.
+Play Q W A S. Each Brake ring varies only that hand on each push or pull.
 Swap the settings and repeat. Brake shapes the next push or pull. Grip
 damps a stroke already ringing. Catch stops one hand. Choose Classic to
 restore the original sound. Motion shows a slowed cutaway in either view.
@@ -25,10 +48,23 @@ Hold U or J to play alternating strokes. Release to let the grains settle.
 Roll rate divides a beat at the host tempo, or 120 BPM in this app.
 Space or MIDI 35 clears both hands and the room. Drag the piano to scroll.
 Drag the knobs vertically or click a number to type. Enter applies it.
-Escape cancels. A right-click resets a knob. Click the vertical switch
-between Travel and Variation to restore the depth (up) or bypass it (down).
+Escape cancels. A right-click resets a knob. Set the ring to zero to disable variation.
 
 In a host, send CC1 to grip, CC20 to travel or CC21 to hardness. CC22 and
 CC23 set left and right Brake. CC121 restores panel control.
 Semilla Multi sends the dry left hand to outputs 1-2, dry right to 3-4
 and stereo room to 5-6. Use regular Semilla for the stereo mix.
+
+MICROPHONES, EFFECTS AND 3D NAVIGATION
+
+Open Mic + FX in the upper left of the viewport. One microphone covers the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
+
+- Dynamic emphasizes the impact and body of a hit.
+- Condenser brings out the first edge and high-frequency detail.
+- Ribbon rounds the attack and adds warmth at close range.
+
+Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use Bypass FX to compare processing while keeping the mic and the existing room sound.
+
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero.
+
+In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.

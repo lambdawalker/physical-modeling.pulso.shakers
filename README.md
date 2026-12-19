@@ -6,6 +6,61 @@ A pair of physically modeled maracas and shakers for Pulso. Play each hand indep
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)
 
+## Microphones, effects and 3D navigation
+
+Open **Mic + FX** in the upper left of the viewport. The two microphones share one setup across the instrument. It starts on Neutral, with distance at 24 cm and angle at zero.
+
+- **Dynamic** emphasizes the impact and body of a hit.
+- **Condenser** brings out the first edge and high-frequency detail.
+- **Ribbon** rounds the attack and adds warmth at close range.
+
+Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
+
+Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In Multi, listen to the Room output for the returns. The new controls are available for host automation.
+
+In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
+
+### Virtual studio
+
+**Mics** gives each selected source two microphone paths. On paired engines the controls apply to both channels. Keep A on Classic and B off to preserve the original pickup. For placement, select Omni, Cardioid, Supercardioid or Figure 8. The model controls the capsule color independently. Start with Cardioid at 24 cm and a 0° angle. Drag the polar plot horizontally for azimuth and vertically for elevation. Shift-drag changes the distance. These edits move the capsule in the 3D view. Orbiting the camera never changes the mix.
+
+- Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. The bright dot shows the placement and the amber lobe indicates negative polarity.
+- Select a pickup pattern on B to enable the second mic. Try a close dynamic and a more distant ribbon. Mute either channel to hear the other. Flip B changes polarity. With two physical patterns, Align delays each earlier path to the corresponding later arrival. The pair feeds the existing source pan and bus.
+- **Shape** controls attack and sustain, drive, a peaking EQ with adjustable frequency and Q, compression and a stereo-linked sample peak limiter. The limiter is off at 0 dB. A negative ceiling enables it. The input compressor is the same control as on Strip.
+- **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX leaves the microphones and original instrument ambience active.
+- **Compare** switches between two editor memories for the current source and shared effects. Switch to B, edit, then click A to return. Copy overwrites the other memory. Level match uses a smoothed RMS estimate for each source before the room returns. It cannot match a muted mic or compensate for a deep polar null. Allow several hits to settle.
+- Save and load three user slots separately for All, Mics, Inserts or Space. Saved presets are shared across Pulso editors on the same account. Only the current settings live in host automation. A/B scratch memories last until the editor closes. No operation changes a tuning, note map or execution profile.
+
+The pickup is a reduced acoustic model. It splits each synthesized source into contact and body radiation bands, estimates their distances and orientations, and delays them independently. The drawing compresses long distances. Room responses are generated from sparse reflection patterns. They are synthetic and have no dependency on external samples.
+
+## Execution profiles
+
+Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+
+**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+
+Select a hand and a motion. X controls travel and Y controls impact hardness (Force). Grip and bounce shape the return. In **Cha-cha**, alternate C2 and D2 for push and pull on the left and E2 and F2 for the right.
+
+- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
+- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
+- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+
+### MIDI input for assigned keys
+
+| Mode | X | Y |
+| --- | --- | --- |
+| Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
+| Bipolar | CC102 − 64 | CC103 − 64 |
+| Separate | CC102 − CC112 | CC103 − CC113 |
+
+Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone saves the layout and execution bank in execution-v1.txt under the app preferences on exit.
+
+## Playing controls
+
+Use Gesture, Travel, Hardness and Grip to the left of the piano. Click the gesture name to audition the selected hand. Humanize retains the coupled grain, timing and energy differences of earlier presets. Set it to zero to hear individual rings in isolation.
+
+Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+
 ## Play
 
 Start with **Rawhide**. Alternate **Q A W S**, then play **E S Q F**. Hold **U** and add accents with **D**. Release U and listen for the grains settling. **Space** stops both hands and the room. A host may reserve typing keys, so the buttons and MIDI notes also work.
@@ -27,9 +82,10 @@ Click a body to shake it, a handle or metal cap to tap, or an exposed net to pla
 
 ## Play the stop
 
-**Classic** opens with the original sound. Choose **Inertia** above the models to play the stop of a stroke. Try the **Rawhide** pair, switch Variation off and set left Brake to 0% and right Brake to 100%. Play **Q W A S** as four eighths, then swap the settings and repeat. Listen for the timing of the accent. For a controlled comparison, use only Q with the same velocity at both settings.
+**Classic** opens with the original sound. Choose **Inertia** above the models to play the stop of a stroke. Try the **Rawhide** pair, set Humanize and all variation rings to 0% and set left Brake to 0% and right Brake to 100%. Play **Q W A S** as four eighths, then swap the settings and repeat. Listen for the timing of the accent. For a controlled comparison, use only Q with the same velocity at both settings.
 
 - **Brake** controls how sharply the hand slows down on the next Push or Pull. A gradual stop spreads the landings. An abrupt stop keeps the hand moving longer before it slows. A quick reversal can meet grains still in flight.
+- Each Brake has its own variation ring. At 50% Brake and ±15% variation, each stroke uses a value from 35% to 65%. Set the ring to 0% for a fixed stop. A reassigned key uses the Brake of its destination hand, with Travel and Hardness from its execution profile.
 - **Travel** sets the distance. **Grip** damps the ringing sound live. **Catch** silences one hand and leaves the room to decay.
 - The cutaway shows a slowed replay of the grain motion. The caption and white indicator show the Brake used on that stroke. The knobs retain the panel settings. Toggle **Motion** to hide the replay in either view.
 - Only Maraca Large and Maraca Medium use Inertia. A mixed pair can use it on one hand. Other profiles and gestures, including held rolls and both halves of a Double, retain their Classic behavior.
@@ -38,7 +94,7 @@ Click a body to shake it, a handle or metal cap to tap, or an exposed net to pla
 
 ### MIDI example
 
-[Play the two-bar Inertia MIDI file](Demos/Inertia.mid) with Rawhide, the factory controller map, Variation off and Room at zero. The file sets Travel and the two Brake values on channel 10. Choose Inertia before starting playback. The file leaves the last controller values active until you reset them.
+[Play the two-bar Inertia MIDI file](Demos/Inertia.mid) with Rawhide, the factory controller map, Humanize and all variation rings at 0%, and Room at zero. The file sets Travel and the two Brake values on channel 10. Choose Inertia before starting playback. The file leaves the last controller values active until you reset them.
 
 Enable Inertia in the panel or automate its host parameter. At 120 BPM, send CC22 at 0 and CC23 at 127 before beat 1. Play 36, 37, 44, 45 on successive eighths at velocity 90. Swap the two CC values before beat 3, then repeat those notes. Controllers on any channel reach the same pair. Existing custom assignments take priority over the factory routes. CC121 clears temporary overrides.
 
@@ -89,7 +145,7 @@ Click any CC badge to enter a controller from 0 to 119. A dim **CC --** means un
 | Hardness · CC21 | Change the balance of low and high modes during a stroke. |
 | Rebound | Change energy retained through successive impacts. |
 | Grip · CC1 | Add damping during a stroke. Try raising the wheel during a sweep. |
-| Variation | Vary travel by the selected fraction of its full range, bounded at 0 and 100. For example, at 60 travel and 25% variation each hit uses 35–85. Nonzero variation can sound wider in older sessions. The switch between Travel and Variation restores the depth when up and bypasses it when down. Zero repeats isolated strokes deterministically. |
+| Humanize | Vary grain positions, travel, strength and tone together. Set this and the teal rings to zero for repeatable isolated strokes. |
 | Roll rate | Select eighths, eighth triplets, sixteenths, sixteenth triplets or thirty-seconds. |
 | Room and Output | Set the stereo room send and overall level. |
 

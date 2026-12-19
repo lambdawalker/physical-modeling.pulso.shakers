@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "vendor/pulso/common/include/pm/dsp/radiation.hpp"
+#include <atomic>
 #include "Rattle.hpp"
 #include <pm/audio/outputs.hpp>
 #include <pm/dsp/room.hpp>
@@ -8,6 +10,15 @@
 namespace semilla {
 using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
+    std::array<float,total> executionData{};
+    pm::play::Controls displacement;
+    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
+    pm::dsp::LiveDepths<Depths> depths;
+    pm::dsp::LiveDepths<BrakeDepths> brakeDepths;
+    pm::dsp::Performance brakeRng[2];
+    pm::dsp::Offsets<Depths,count> offset[2];
+    double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
+
     Rattle voices[2];
     pm::dsp::Room room;
     std::array<double,total> current{};
@@ -19,22 +30,42 @@ class Engine {
     double beatSamples=0;
     void configure() {
         for(int d=0;d<2;++d)
-            voices[d].configure(int(patch[ModelA+d]),current[4*d],current[Grip]*.01);
+            voices[d].configure(int(patch[ModelA+d]),live(d,4*d),live(d,Grip)*.01);
     }
     void resetSound() {
+        studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d) {
-            voices[d].reset(rate,d); hits[d]=traces[d]=0;
+            offset[d].reset(d);
+            brakeRng[d].seed(0x62726b,d);
+            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=traces[d]=0;
         }
         room={};
         room.setup(rate,1);
         clock=0;
         configure();
     }
+    pm::play::Route played[2]{},rollProfile[2]{};
+    int sourceChannel[2]{};
     void excite(int d,int s,double speed,bool roll=false,bool direct=false) {
-        const double brake=direct && patch[Inertia]?target[BrakeA+d]*.01:-1.;
-        double span=voices[d].strike(s,speed,target[4*d+1]*.01,
-                 target[Travel]*.01,target[Bounce]*.01,target[Variation]*.01,brake);
+        offset[d].begin(target,specs,depths.active);
+        if(played[d].assigned()){
+            auto p=displacement.strike(book(),played[d],sourceChannel[d],offset[d].rng);
+            auto& delta=offset[d].delta;
+            delta[Travel]=100.*p[pm::play::X]/127.-target[Travel];
+            delta[Hardness]=100.*p[pm::play::Y]/127.-target[Hardness];
+            delta[Grip]=p[pm::play::Pressure]-target[Grip];
+            delta[Bounce]=p[pm::play::Release]-target[Bounce];
+        }
+        auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
+        double brake=-1.;
+        if(direct && patch[Inertia] && rawhide(voices[d].profile()) && (s==Push||s==Pull)){
+            const float depth=brakeDepths.active[depthId(BrakeA+d)];
+            brake=brakeRng[d].apply(target[BrakeA+d],0,100,depth)*.01;
+        }
+        double span=voices[d].strike(s,speed,hit(4*d+1),
+                 hit(Travel),hit(Bounce),target[Variation]*.01,brake);
         traces[d]=float(voices[d].lastPath());
+        studio.emit(d,pm::acoustic::shaker(d,s==Pull,hit(Travel)));
         // One exact 24-bit UI value carries a sequence, held-roll flag,
         // flight time, velocity and the actual direction of contact.
         hits[d]=float(((++serial&31)<<19)|(unsigned(roll)<<18)|(unsigned(span+.5)<<10)|
@@ -56,6 +87,8 @@ class Engine {
         int status=data[0]&240,channel=data[0]&15,key=data[1],value=data[2];
         if(key>127 || value>127) return;
         if(status==0xb0) {
+            displacement.receive(book().mode(),channel,key,value);
+            if(depths.control(key,value)||brakeDepths.control(key,value))return;
             if(key==121)overrides.fill(0);
             else if(key==120||key==123){resetSound();return;}
             else {
@@ -71,18 +104,22 @@ class Engine {
             return;
         }
         if(status!=0x90 && status!=0x80) return;
-        if(key==stop && status==0x90 && value){resetSound(); return;}
-        int n=action(key);
-        if(n<0) return;
-        int d=n/strokes,s=n%strokes;
-        auto& v=voices[d];
-        if(!value || status==0x80) {
-            if(v.rolling==key && v.channel==channel) v.rolling=-1;
+        if(!value||status==0x80){
+            for(auto& v:voices)if(v.rolling==key&&v.channel==channel)v.rolling=-1;
             return;
         }
+        auto route=book().route(key);
+        if(route.silent())return;
+        if(key==stop&&!route.assigned()){resetSound();return;}
+        int n=route.assigned()?route.part*strokes+book().read(route)[pm::play::Gesture]:action(key);
+        if(n<0)return;
+        int d=n/strokes,s=n%strokes;
+        auto& v=voices[d];
+        played[d]=route;sourceChannel[d]=channel;
         double speed=value/127.;
         bool roll=s==Roll;
         if(roll) {
+            rollProfile[d]=route;
             v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
             s=Push;
         }
@@ -93,15 +130,29 @@ class Engine {
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    pm::dsp::studio::Rack<2> studio{.85,.57,2.1};
     Patch patch=defaults;
     float get(unsigned i) const {
-        if(i>=total)return 0;
+        if(i>=total||studioId(i))return 0;
+        if(i>=BrakeDepths::first)return brakeDepths.patch[i];
+        if(executionId(i))return executionData[i];
+        if(depthField(i))return depths.patch[i];
         if(routeId(i))return routes[dialFor(i)];
         if(i==HitA||i==HitB)return hits[i-HitA];
         if(i==TraceA||i==TraceB)return traces[i-TraceA];
         return patch[i];
     }
     void set(unsigned i,float value) {
+        if(i>=total||studioId(i)||outputId(i))return;
+        if(executionId(i)){executionData[i]=Executions::clean(i,value);return;}
+        if(depthField(i)){
+            value=clean(i,value);
+            if(!isDepth(i)&&value>0&&get(i)!=value)
+                for(int j:dials)if(controller(routes,j)==int(value)-1)overrides[j]=0;
+            if(i>=BrakeDepths::first)brakeDepths.set(i,value);
+            else depths.set(i,value);
+            return;
+        }
         if(routeId(i)){
             int code=int(clean(i,value));
             if(routes[dialFor(i)]!=code){
@@ -111,13 +162,15 @@ public:
             }
             return;
         }
-        if(i>=total || outputId(i))return;
-        if((i==ModelA || i==ModelB) && patch[i]!=clean(i,value))
+        value=clean(i,value);
+        if(patch[i]==value)return;
+        if(i==ModelA || i==ModelB)
             hits[i-ModelA]=traces[i-ModelA]=0;
-        patch[i]=clean(i,value);
+        patch[i]=value;
         overrides[i]=0;
     }
-    void activate() {rate=0;}
+    std::atomic<unsigned> uiCommand{0};
+    void activate() {displacement.reset();depths.reset();brakeDepths.reset();rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}
     template<class Midi>
     void render(float** outputs,unsigned frames,const Midi* events,unsigned size,
@@ -136,6 +189,8 @@ public:
             resetSound();
         }
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
+        if(uiCommand.exchange(0)==uiStop)resetSound();
+        studio.bpm=bpm;studio.prepareAll(rate);
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
@@ -153,25 +208,29 @@ public:
                 if(v.due()) excite(d,Pull,v.returnSpeed());
                 if(v.rolling>=0) {
                     if(v.next<=.00001) {
+                        played[d]=rollProfile[d];sourceChannel[d]=v.channel;
                         excite(d,v.parity?Pull:Push,v.velocity,true);
                         v.parity^=1; v.next+=interval;
                     }
                     --v.next;
                 }
-                double x=v.tick(current[Hardness]*.01)*current[d*4+3]*.0065;
-                double pan=current[d*4+2]*.01;
+                double x=v.tick(live(d,Hardness)*.01)*live(d,d*4+3)*.0065;
+                double pan=live(d,d*4+2)*.01;
+                x=studio.process(d,x);
                 double a=x*std::sqrt(.5-.5*pan),b=x*std::sqrt(.5+.5*pan);
                 send+=x;
                 if(multi) {
                     auto pair=buses.voice(d);
-                    pair.left[i]=limit(a*current[Master]); pair.right[i]=limit(b*current[Master]);
+                    a*=current[Master];b*=current[Master];studio.limit(a,b,d);
+                    pair.left[i]=limit(a); pair.right[i]=limit(b);
                 } else {l+=a;r+=b;}
             }
             double wl,wr;
             room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            studio.wet.add(send,wl,wr);
             auto pair=multi?buses.wet():buses.voice(0);
-            pair.left[i]=limit((l+wl)*current[Master]);
-            pair.right[i]=limit((r+wr)*current[Master]);
+            l=(l+wl)*current[Master];r=(r+wr)*current[Master];studio.limit(l,r);
+            pair.left[i]=limit(l);pair.right[i]=limit(r);
         }
     }
 };

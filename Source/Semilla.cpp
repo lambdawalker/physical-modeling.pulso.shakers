@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace semilla;
 class Semilla final : public Plugin {
+    static constexpr unsigned fxCount=pm::dsp::studio::count;
     Engine engine;
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
     Semilla(): Plugin(total,0,0) {}
+    void setState(const char* key,const char*) override {
+        if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
+    }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
     const char* getMaker() const override { return "Pulso"; }
     const char* getLicense() const override { return "MIT"; }
@@ -27,6 +32,29 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(studioId(i)){
+            auto& control=p;
+            unsigned field=i-studioStart;
+#include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
+            return;
+        }
+        if(executionId(i)){
+            auto& executionParam=p;
+#include <pm/play/parameter.inc>
+        }
+        if(depthField(i)){
+            int field=depthSource(i);
+            bool map=!isDepth(i);
+            char name[80],symbol[64];
+            const char* label=specs[field].name;
+            snprintf(name,sizeof name,"%s variation%s",label,map?" CC":"");
+            snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
+            p.name=name;p.symbol=symbol;p.unit=map?"":"%";
+            p.hints=kParameterIsAutomatable;
+            if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
+            return;
+        }
         if(routeId(i)){
             const auto& target=specs[dialFor(i)];
             char name[64],symbol[64];
@@ -53,8 +81,12 @@ public:
         }
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
-    float getParameterValue(uint32_t i) const override { return engine.get(i); }
-    void setParameterValue(uint32_t i, float v) override { engine.set(i,v); }
+    float getParameterValue(uint32_t i) const override {
+        if(studioId(i))return engine.studio.get(i-studioStart,fxCount);
+        return engine.get(i); }
+    void setParameterValue(uint32_t i, float v) override {
+        if(studioId(i)){engine.studio.set(i-studioStart,v,fxCount);return;}
+        engine.set(i,v); }
     void activate() override { running=false; engine.activate(); }
     void run(const float**, float** out, uint32_t frames, const MidiEvent* events, uint32_t size) override {
         auto& time=getTimePosition();

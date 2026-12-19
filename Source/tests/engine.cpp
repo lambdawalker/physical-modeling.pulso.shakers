@@ -167,7 +167,7 @@ void trajectories(){
     moving.step([](int,double,bool){assert(false);});
 }
 void inertia(){
-    static_assert(Inertia==36 && BrakeA==37 && BrakeB==38);
+    static_assert(depthStart==36 && Executions::first==60 && studioStart==942 && Inertia==983);
     static_assert(defaults[Inertia]==0 && defaults[BrakeA]==50 && defaults[BrakeB]==50);
     auto classic=defaults;
     classic[Variation]=classic[Room]=0;
@@ -257,7 +257,72 @@ void cost() {
     }
 }
 } // namespace
+static void mappedBrake(){
+    // A custom right-hand Pull uses the execution travel and the right brake.
+    Engine e;
+    const pm::play::Route right{1,Pull};
+    const int key=Executions::first+pm::play::Book::keys+126;
+    const int profile=Executions::first+pm::play::Book::profiles+right.index*pm::play::Book::words;
+    e.set(key,right.code());
+    e.set(profile+pm::play::X,81); // Stored coordinates are offset by one.
+    e.set(profile+pm::play::SpreadX,1);
+    e.set(Inertia,1);e.set(Variation,0);
+    e.set(BrakeB,50);
+    const int depth=depthId(BrakeB);
+    e.set(depthMap(depth),72);
+    float a[64],b[64],*out[]={a,b};
+    auto play=[&](int number,int value){
+        Event events[]={cc(0,number,value),hit(1,126)};
+        e.render(out,64,events,2,48000);
+        assert(!e.get(TraceA)&&e.get(TraceB)>0);
+        return MotionTrace::decode(unsigned(e.get(TraceB)));
+    };
+    auto fixed=play(23,127);
+    assert(fixed.brake==1 && std::abs(fixed.travel-80./127)<1e-6);
+    assert(play(121,0).brake==64./127);
+    bool different=false;
+    for(int j=0;j<16;j++){
+        double brake=play(71,32).brake;
+        assert(brake>=.24 && brake<=.76);
+        different|=brake!=64./127;
+    }
+    assert(different && e.get(depth)==0 && e.get(BrakeB)==50);
+    assert(play(121,0).brake==64./127);
+    e.set(depth,100);
+    e.set(Inertia,0);
+    auto note=hit(1,126);
+    e.render(out,64,&note,1,48000);
+    assert(!e.get(TraceB) && e.get(key)==right.code());
+}
+static void executionKeys(){
+    Engine e;
+    pm::play::Route destination{1,0};
+    int mapped=Executions::first+pm::play::Book::keys+126;
+    e.set(mapped,destination.code());
+    assert(e.get(mapped)==destination.code());
+    std::vector<float> l(16000),r(16000);float* pair[]={l.data(),r.data()};
+    auto event=hit(0,126);e.render(pair,16000,&event,1,48000);
+    double energy=0;
+    for(int i=0;i<16000;i++)energy+=l[i]*l[i]+r[i]*r[i];
+    assert(std::isfinite(energy)&&energy>0);
+    e.set(mapped,pm::play::Route{destination.part,6}.code());
+    {
+        auto on=hit(0,126);e.render(pair,16000,&on,1,48000);
+        auto off=hit(0,126,0);e.render(pair,16000,&off,1,48000);
+        auto stamp=e.get(HitB);
+        for(int j=0;j<3;j++)e.render(pair,16000,&off,0,48000);
+        assert(e.get(HitB)==stamp);
+    }
+    e.set(Executions::first+pm::play::Book::keys+stop,destination.code());
+    e.uiCommand.store(uiStop);
+    e.render(pair,16000,&event,0,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+    e.set(mapped,1);e.activate();
+    e.render(pair,16000,&event,1,48000);
+    for(int i=0;i<16000;i++)assert(!l[i]&&!r[i]);
+}
 int main() {
+    executionKeys(); mappedBrake();
     checkControls(); phrase(); trajectories(); inertia();
     for(double sr:{22050.,44100.,48000.,96000.,192000.}) {
         for(bool high:{false,true}) {

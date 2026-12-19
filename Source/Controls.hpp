@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <pm/play/execution.hpp>
+#include <pm/dsp/performance.hpp>
+#include <pm/dsp/studio.hpp>
 #include "Profiles.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 namespace semilla {
+// Editor commands never consume a playable MIDI note.
+constexpr int uiStop=256;
 constexpr int maxSlots=2, first=36, stop=35;
 enum Stroke { Push, Pull, Accent, Sweep, Double, Tap, Roll, Catch, strokes };
 constexpr const char* strokeNames[]={"Push","Pull","Accent","Sweep","Double","Tap","Roll","Catch"};
@@ -21,9 +26,26 @@ enum ParameterId {
     Travel, Hardness, Bounce, Grip, Variation, Division, Room, Master,
     ModelA, ModelB, count, HitA=count, HitB,
     // Keep existing parameter and output indices stable on host recall.
-    mapStart, Inertia=mapStart+ModelA, BrakeA, BrakeB, BrakeMapA, BrakeMapB,
-    TraceA, TraceB, total
+    mapStart, depthStart=mapStart+ModelA
 };
+using Depths=pm::dsp::DepthBank<depthStart,1,PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,Travel,Hardness,Bounce,Grip>;
+using Executions=pm::play::Library<pm::play::Semilla,Depths::end>;
+// Published depth, execution and studio parameters must retain their host IDs.
+constexpr int studioStart=Executions::end;
+constexpr int studioEnd=studioStart+int(pm::dsp::studio::count)+int(pm::dsp::studio::extension(1));
+constexpr bool studioId(unsigned i){return i>=studioStart&&i<studioEnd;}
+constexpr bool executionId(unsigned i){return i>=Executions::first&&i<studioStart;}
+enum MotionId { Inertia=studioEnd, BrakeA, BrakeB, BrakeMapA, BrakeMapB, TraceA, TraceB };
+using BrakeDepths=pm::dsp::DepthBank<TraceB+1,1,BrakeA,BrakeB>;
+constexpr int total=BrakeDepths::end;
+constexpr bool depthField(unsigned i){
+    return (i>=depthStart&&i<Depths::end)||(i>=BrakeDepths::first&&i<total);
+}
+constexpr int depthId(int i){return i>=BrakeA?BrakeDepths::id(i):Depths::id(i);}
+constexpr bool isDepth(int i){return Depths::depth(i)||BrakeDepths::depth(i);}
+constexpr int depthMap(int i){return BrakeDepths::depth(i)?BrakeDepths::map(i):Depths::map(i);}
+constexpr int depthSource(int i){return i>=BrakeDepths::first?BrakeDepths::source(i):Depths::source(i);}
+
 constexpr const char* divisions[]={"1/8","1/8 T","1/16","1/16 T","1/32"};
 constexpr int stepsPerBeat[]={2,3,4,6,8};
 struct Spec {
@@ -32,11 +54,11 @@ struct Spec {
 };
 constexpr float lastProfile=std::size(profiles)-1;
 // The original 18 inputs, two movement outputs and 16 routing slots stay put.
-static_assert(count==18 && HitA==18 && mapStart==20 && Inertia==36);
+static_assert(count==18 && HitA==18 && mapStart==20 && depthStart==36);
 constexpr int dials[]={PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,
                        Travel,Hardness,Bounce,Grip,Variation,Division,Room,Master,BrakeA,BrakeB};
 constexpr bool outputId(unsigned i){return i==HitA||i==HitB||i==TraceA||i==TraceB;}
-constexpr bool routeId(unsigned i){return (i>=mapStart&&i<Inertia)||i==BrakeMapA||i==BrakeMapB;}
+constexpr bool routeId(unsigned i){return (i>=mapStart&&i<depthStart)||i==BrakeMapA||i==BrakeMapB;}
 constexpr int routeFor(int i){return i>=BrakeA?BrakeMapA+i-BrakeA:mapStart+i;}
 constexpr int dialFor(int i){return i>=BrakeMapA?BrakeA+i-BrakeMapA:i-mapStart;}
 constexpr bool rawhide(int id){return profiles[id].shape==Shape::Hide;}
@@ -55,7 +77,7 @@ constexpr auto specs=[]{
     {"Hardness","hardness","%",0,100,50},
     {"Rebound","rebound","%",0,100,45},
     {"Grip","grip","%",0,100,0},
-    {"Variation","variation","%",0,100,42},
+    {"Humanize","variation","%",0,100,42},
     {"Roll rate","division","",0,4,2},
     {"Room","room","%",0,100,11},
     {"Output","output","dB",-36,6,-3},
@@ -76,7 +98,7 @@ using Routes=std::array<int,total>; // Zero restores the factory route.
 inline int controller(const Routes& routes,int i){
     if(routes[i])return routes[i]-1;
     int cc=i==Grip?1:i==Travel?20:i==Hardness?21:i==BrakeA?22:i==BrakeB?23:-1;
-    if(cc>=0)for(int code:routes)if(code==cc+1)return -1;
+    if(cc>=0)for(int j:dials)if(routes[j]==cc+1)return -1;
     return cc;
 }
 using Patch=std::array<float,total>;
@@ -92,7 +114,10 @@ constexpr Kit kits[]={
 };
 constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB || i==Inertia;}
 inline float clean(unsigned i,float v){
-    if(i>=total)return 0;
+    if(i>=total||studioId(i))return 0;
+    if(i>=BrakeDepths::first)return BrakeDepths::clean(i,v);
+    if(executionId(i))return Executions::clean(i,v);
+    if(depthField(i))return Depths::clean(i,v);
     if(routeId(i))return std::isfinite(v)?std::clamp(std::round(v),0.f,120.f):0;
     const auto& s=specs[i];
     v=std::isfinite(v)?std::clamp(v,s.lo,s.hi):s.initial;
