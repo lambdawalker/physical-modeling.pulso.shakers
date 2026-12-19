@@ -46,8 +46,6 @@ jobs:
         run: git submodule update --init Source/vendor/pulso/art
       - name: Build and check the guide
         run: uv run .page-tools/tools/pages/build.py Semilla --art Source/vendor/pulso/art
-      - name: Check the guide in Chrome
-        run: uv run .page-tools/tools/pages/check.py Semilla
       - name: Build playable browser instrument
         run: |
           git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art
@@ -56,6 +54,8 @@ jobs:
           scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk" --output _site/play
           node Source/vendor/pulso/common/tools/web/test-engine.mjs _site/play
           uv run Source/vendor/pulso/common/tools/web/link_page.py _site/index.html
+      - name: Check the guide in Chrome
+        run: uv run .page-tools/tools/pages/check.py Semilla
       - name: Save desktop and mobile previews
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
