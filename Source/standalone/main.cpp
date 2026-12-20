@@ -132,6 +132,7 @@ int main(int argc,char** argv) {
             p.studioPanel.phase=.005*SDL_GetTicks();p.dirty=true;
         }
         while (SDL_PollEvent(&e)) {
+            pm::ui::DialModifiers modifiers(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_SHIFT));
             if(e.type==SDL_DROPFILE){
                 audio->engine.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;

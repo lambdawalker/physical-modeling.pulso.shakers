@@ -79,6 +79,7 @@ class Editor final : public UI {
         return play(panel.letter(e.key,e.press));
     }
     bool onMouse(const MouseEvent& e) override {
+        pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
         if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible(),panel.pose.threeD,x,y,e.press,
                            e.button==kMouseButtonMiddle,e.mod&kModifierShift,e.mod&kModifierControl,
