@@ -101,6 +101,16 @@ public:
         const int controls[]={Travel,Hardness,Grip};
         return controls[j-1];
     }
+    pm::ui::PianoLabel pianoLabel(int n)const{
+        auto now=Clock::now();
+        constexpr const char* symbols[]={"P","L","A","S","D","T","R","X"};
+        int k=action(n);
+        if(n==stop)return {n,'!',"X"};
+        if(k<0)return {n,0,nullptr,false,true};
+        const auto& f=flashes[k/8];
+        char key=n==first+k?char(std::toupper(keys[k])):0;
+        return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==selected,k/8};
+    }
     pm::ui::KeyEditor keyEditor;
     pm::play::Book book()const{return Executions::book(depths,2);}
     float depths[total]{};

@@ -307,15 +307,7 @@ class Draw {
             panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
                               units(i),var,panel.get(var));
         }
-        panel.keyboard().paint(g,[&](int n)->pm::ui::PianoLabel{
-            constexpr const char* symbols[]={"P","L","A","S","D","T","R","X"};
-            int k=action(n);
-            if(n==stop)return {n,'!',"X"};
-            if(k<0)return {n,0,nullptr,false,true};
-            const auto& f=panel.flashes[k/8];
-            char key=n==first+k?char(std::toupper(keys[k])):0;
-            return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==panel.selected,k/8};
-        },panel.book(),panel.keyEditor.note,panel.selected);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected);
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
