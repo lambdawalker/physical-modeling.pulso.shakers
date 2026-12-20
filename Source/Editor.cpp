@@ -137,6 +137,9 @@ class Editor final : public UI {
     }
 #endif
 public:
+#ifdef PULSO_BROWSER_UI
+#include "cc-adapter.inc"
+#endif
     Editor():UI(Canvas::width,Canvas::height) {
         panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
         static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);
