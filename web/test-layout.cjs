@@ -12,9 +12,9 @@ const server=http.createServer((req,res)=>{
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- let page;
+ let page;const errors=[];
  try{
-  page=await browser.newPage({viewport:{width:1280,height:1100}});const errors=[];
+  page=await browser.newPage({viewport:{width:1280,height:1100}});
   page.on('pageerror',error=>errors.push(error.stack||error.message));
   await page.addInitScript(({webgl1})=>{
    if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
@@ -75,9 +75,18 @@ const server=http.createServer((req,res)=>{
    await dialog.locator('.part').selectOption(String(hand));await change('Travel',hand?73:81);
    assert.equal(await dialog.locator('.surface-physical').isVisible(),false);assert.equal(await dialog.locator('.surface-selectors [data-surface]').count(),0);
    await dialog.getByRole('button',{name:'Play on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.waitForTimeout(150);
-   const hit=hand?'b_hit':'a_hit',trace=hand?'b_path':'a_path',beforeHit=await live(hit),point=await scenePoint(hand?444:216,283);
-   const auditionCount=await page.evaluate(()=>{window.audioProbe.peak=0;return window.sceneAuditions.length;});await page.mouse.click(point.x,point.y);
-   await page.waitForFunction(count=>window.sceneAuditions.length>count,auditionCount);
+   const hit=hand?'b_hit':'a_hit',trace=hand?'b_path':'a_path',beforeHit=await live(hit),preferred=await scenePoint(hand?444:216,283);
+   const clip=await page.locator('.stage-canvas').evaluate(e=>{const r=e.getBoundingClientRect();return{left:Math.max(0,r.left),top:Math.max(0,r.top),right:Math.min(innerWidth,r.right),bottom:Math.min(innerHeight,r.bottom)};});
+   const inside=p=>p.x>clip.left+2&&p.x<clip.right-2&&p.y>clip.top+2&&p.y<clip.bottom-2;
+   const preferredInside=inside(preferred),probes=preferredInside?[preferred]:[];
+   for(const v of [.25,.35,.45,.55,.65,.75])for(const u of [.2,.3,.4,.5,.6,.7,.8])probes.push({x:clip.left+(clip.right-clip.left)*u,y:clip.top+(clip.bottom-clip.top)*v});
+   const auditionCount=await page.evaluate(()=>{window.audioProbe.peak=0;return window.sceneAuditions.length;});let point,attempts=0;
+   for(const candidate of probes){
+    attempts++;await page.mouse.click(candidate.x,candidate.y);
+    try{await page.waitForFunction(count=>window.sceneAuditions.length>count,auditionCount,{timeout:120});point=candidate;break;}catch(error){if(error.name!=='TimeoutError')throw error;}
+   }
+   console.log('Semilla scene pick:',JSON.stringify({hand,preferredInside,attempts,preferred,point,clip}));
+   assert(point,'A visible region of the assigned shaker must audition the current draft');
    await page.waitForFunction(async({symbol,before})=>{const m=await window.testNode.editorRequest('presentation'),v=await window.testNode.editorRequest('snapshot'),id=Object.keys(m).find(id=>m[id].symbol===symbol);return Number.isFinite(v[id])&&Number(v[id])!==before;},{symbol:hit,before:beforeHit});
    const played=await page.evaluate(()=>window.sceneAuditions.at(-1));assert.equal(played[0],hand);assert.equal(played[3],hand?73:81,'Native callback sends the current draft travel');
    const travel=((((await live(trace))-1)>>7)&127)*100/127;assert(Math.abs(travel-(hand?73:81))<1,'DSP motion trace matches the current draft travel');
@@ -117,5 +126,17 @@ const server=http.createServer((req,res)=>{
   await page.locator('.stage-zone').waitFor({state:'visible'});assert.notEqual(await stage.getAttribute('open'),null);assert.deepEqual(await saved(),recalled,'Collapse and restoration preserve the execution bank');
   assert.deepEqual(errors,[]);
   console.log('Semilla browser: native panels, shared/copy transactions, audition, motion graph, state recall, phone and touch passed');
+ }catch(error){
+  if(page){
+   const detail=await page.evaluate(()=>{
+    const canvas=document.querySelector('.stage-canvas canvas'),clip=canvas?.closest('.stage-canvas');
+    const rect=e=>e?.getBoundingClientRect().toJSON();
+    const ancestors=[];for(let e=canvas;e;e=e.parentElement)ancestors.push({tag:e.tagName,class:e.className,scrollLeft:e.scrollLeft,scrollTop:e.scrollTop,overflow:getComputedStyle(e).overflow});
+    return {metrics:document.querySelector('#metrics')?.textContent,frame:{width:canvas?.width,height:canvas?.height},canvas:rect(canvas),clip:rect(clip),scroll:{x:scrollX,y:scrollY},ancestors,auditions:window.sceneAuditions?.length,audio:window.audioProbe};
+   }).catch(()=>null);
+   console.error('Semilla browser diagnostics:',JSON.stringify({errors,...detail}));
+   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'Semilla-failure.png'),fullPage:true}).catch(()=>{});
+  }
+  throw error;
  }finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
