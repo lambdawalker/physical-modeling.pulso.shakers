@@ -11,6 +11,7 @@ on:
       - 'Screenshots/**'
       - 'Source/**'
       - 'scripts/web.sh'
+      - 'web/**'
       - 'Source/vendor/pulso/art'
   pull_request:
     paths: *pages

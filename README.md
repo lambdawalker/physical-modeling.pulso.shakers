@@ -1,5 +1,12 @@
 # Semilla
 
+> Development update: Semilla now uses canonical per-key motion profiles for every shell.
+> Ctrl-click a key (touch: hold) to edit its trajectory, grip, velocity and repetition.
+> Native and HTML share the same transactional editor and physical motion preview.
+> See [execution ownership and migration](docs/Execution.md) for the current controls and audio-recall changes.
+> The earlier Classic/Inertia and global gesture controls described in historical release notes are retired.
+
+
 **[▶ Play Semilla in your browser](https://lambdawalker.github.io/physical-modeling.pulso.shakers/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.shakers/releases/latest)
 
 [Open the Semilla guide](https://lambdawalker.github.io/physical-modeling.pulso.shakers/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)

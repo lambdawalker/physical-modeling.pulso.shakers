@@ -5,6 +5,10 @@ mkdir -p Source/build-check
 flags=(-O2 -std=c++20 -Wall -Wextra -Werror -ISource -ISource/vendor/pulso/common/include -fno-fast-math)
 "${CXX:-g++}" "${flags[@]}" Source/tests/engine.cpp -o Source/build-check/engine
 Source/build-check/engine
+"${CXX:-g++}" "${flags[@]}" -fPIC -shared -DDISTRHO_PLUGIN_TARGET_STATIC -DDGL_USE_FILE_BROWSER \
+    -ISource/DPF/distrho Source/Semilla.cpp Source/vendor/pulso/common/web/bridge.cpp \
+    -o Source/build-check/adapter.so
+python3 Source/tests/adapter.py "$(pwd)/Source/build-check/adapter.so"
 "${CXX:-g++}" "${flags[@]}" -ISource/DPF/distrho/src Source/tests/buses.cpp -ldl -o Source/build-check/buses
 Source/build-check/buses bin/Semilla.vst3/Contents/x86_64-linux/Semilla.so \
                          bin/SemillaMulti.vst3/Contents/x86_64-linux/SemillaMulti.so

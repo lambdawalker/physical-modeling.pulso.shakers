@@ -176,7 +176,7 @@ class Draw {
             g.right(r.x+r.w-12,r.cy()+4,"v",accents[d]);
         }
         const char* names[]={"3D","Motion","−","+","Reset view"};
-        for(int i=0;i<2;++i)g.button(method(i),methods[i],int(panel.values[Inertia])==i);
+        g.button(editExecution,"Execution profile");
         for(int i=0;i<int(std::size(views));++i) {
             if(i>1 && !pose.threeD) break;
             auto r=views[i];
@@ -225,20 +225,16 @@ class Draw {
         int n=a>0 ? 8*d+f.key() : panel.hover;
         if(n>=0) {
             char msg[104];
-            snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
+            char name[25];panel.keyName(first+n,name);
+            snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],name,first+n);
             if(a>0 && panel.values[TraceA+d]){
                 auto trace=MotionTrace::decode(unsigned(panel.values[TraceA+d]));
                 snprintf(msg,sizeof msg,"%s    /    %s    ·    Brake %.0f%%",
-                         parts[d],strokeNames[f.key()],100*trace.brake);
+                         parts[d],f.stroke()?"Returning motion":"Forward motion",100*trace.brake);
             }
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
         } else {
-            const char* hint="Click to shake    ·    Hold U or J to roll";
-            if(panel.values[Inertia]){
-                hint=panel.enabled(BrakeA)||panel.enabled(BrakeB)
-                    ?"Brake    ·    0% gradual    /    100% abrupt    ·    Push or Pull"
-                    :"Choose Maraca Large or Medium to use Inertia";
-            }
+            const char* hint="Click to shake    ·    Ctrl-click or hold a key to edit";
             text(viewport.cx(),449,hint,15,ink,1,true);
         }
         text(viewport.cx(),482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
@@ -255,11 +251,11 @@ class Draw {
             text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?accents[d]:muted,0,true);
         }
         for(int i:dials){
-            if(i>=BrakeA && !panel.values[Inertia])continue;
+            if(retired(i))continue;
             int var=depthId(i);
             if(var>=0&&panel.enabled(i))
-                control(i,true,panel.values[Inertia]).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.assignedCC(var));
-            auto dial=control(i,false,panel.values[Inertia]);
+                control(i,true,false).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.assignedCC(var));
+            auto dial=control(i,false,false);
             auto s=specs[i];
             auto value=panel.values[i];
             bool brake=i==BrakeA||i==BrakeB;
@@ -284,30 +280,38 @@ class Draw {
                 else g.center(dial.value,divisions[int(value)],amber,pm::ui::mono);
             }
         }
+        auto friction=control(Travel);text(friction.knob.cx(),friction.cc.y-5,"Friction",12,ink,1,true);
+        friction.paint(g,panel.input,motion::Friction,panel.get(motion::Friction),0,100,{"%"},-1);
+        g.button(motionButton,"Edit this key's motion");
     }
     void triggers(){
         for(int n=0;n<16;++n){
             auto r=pad(n);
-            auto f=panel.flashes[n/8];
             unsigned accent=accents[n/8];
             if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
-            bool lit=f.intensity(now)>0&&f.key()==n%8;
+            bool lit=panel.keyLit(first+n);
             g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
             box({r.x+7,r.cy()-12,23,24},well,4);
             char key[2]={char(std::toupper(keys[n])),0};
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
-            text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
+            char label[25];panel.keyName(first+n,label);
+            char shortName[12];std::snprintf(shortName,sizeof shortName,"%.10s",label);
+            text(r.x+36,r.cy()+5,shortName,13,lit?bg:ink);
         }
         int current=panel.padIndex();
-        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
-        const char* labels[]={"Travel","Hardness","Grip"};
-        for(int j=1;j<4;++j){
-            int i=panel.quick(j),var=depthId(i);
-            if(var<0)continue;
-            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
-                              units(i),var,panel.get(var));
-        }
-        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected);
+        char label[25];panel.keyName(first+current,label);
+        char shortName[16];std::snprintf(shortName,sizeof shortName,"%.14s",label);
+        panel.heading(g,parts[panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
+        const auto route=panel.book().route(first+current);
+        if(route.assigned()){
+            const auto recipe=panel.book().recipe(route.index,route.part);char summary[40];
+            std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[motion::Travel]);text(110,706,summary,13,muted);
+            std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[motion::Duration]);text(110,732,summary,13,muted);
+            if(recipe[motion::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[motion::Velocity]);
+            else std::snprintf(summary,sizeof summary,"From MIDI");
+            text(110,758,summary,13,muted);
+        }else text(110,732,route.silent()?"Silent key":"Unassigned key",13,muted);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
@@ -332,7 +336,8 @@ public:
             if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
             else controls();
         }
-        triggers();menu();
+        if(!panel.keyEditor.open())triggers();
+        menu();
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);
