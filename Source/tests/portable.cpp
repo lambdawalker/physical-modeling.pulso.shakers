@@ -82,7 +82,7 @@ int main(int argc,char** argv) {
     // Legacy per-key edit buttons and duplicate shared-material shortcuts are absent.
     auto oldEdit=p.keyboard().configure(36);down(oldEdit);assert(!p.keyEditor.open());p.up(oldEdit.cx(),oldEdit.cy());
     auto beforeShortcuts=p.values;
-    for(int j=1;j<4;++j){click(pm::ui::dockDial(j).knob);assert(p.drag==-1&&p.values==beforeShortcuts);}
+    for(int j=1;j<4;++j){auto r=pm::ui::dockDial(j).knob;down(r);assert(p.drag==-1&&p.values==beforeShortcuts);p.up(r.cx(),r.cy());}
     // Long press opens single and sustained motion keys; any sounding repeat is released.
     for(int note:{36,first+Roll}){
         auto key=p.keyboard().keys[note].rect;int x=key.cx(),y=key.y+key.h-5;
