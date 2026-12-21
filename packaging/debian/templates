@@ -5,3 +5,10 @@ Description: Where should Semilla install its VST3 plug-ins?
  Enter the absolute folder your DAW scans for VST3 instruments. The installer
  will place links to Semilla and Semilla Multi there. Use /usr/lib/vst3 for
  the standard system location. The standalone app is installed separately.
+
+Template: semilla-shakers/keep-previous
+Type: boolean
+Default: true
+Description: Keep the previous Semilla VST3 plug-ins for existing projects?
+ Keep both stereo and Multi in the DAW. Removing the previous version can
+ prevent sessions saved with that version from loading correctly.

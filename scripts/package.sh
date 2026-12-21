@@ -9,7 +9,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 dir="$tmp/$name"
 mkdir -p "$dir"/{VST3,Notices}
-cp -r bin/{Semilla,SemillaMulti}.vst3 "$dir/VST3/"
+cp -r bin/{Semilla,SemillaMulti}-"$version".vst3 "$dir/VST3/"
 cp -r README.md LICENSE Demos Screenshots docs "$dir/"
 cp Source/DPF/LICENSE "$dir/Notices/DPF"
 cp Source/DPF/dgl/src/pugl-upstream/COPYING "$dir/Notices/Pugl"
