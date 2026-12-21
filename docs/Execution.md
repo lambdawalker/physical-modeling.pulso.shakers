@@ -28,6 +28,8 @@ Play on 3D instrument opens the scene while keeping the current motion draft. Cl
 
 The graph is sampled from the same C++ HandPath velocity function used by DSP. It has time and signed velocity axes; there is no conga impact surface. Scene feedback receives the actual motion duration, direction, velocity, trace and current position. The preview replays the same grain integrator at a slowed rate for readability.
 
+The shared microphone pair is drawn at the DSP capsule coordinates, with distance measured in centimetres beyond the pair's envelope. Azimuth, elevation, angle and face-away orientation match the acoustic model. The zero-elevation default is unchanged; the drawing no longer compresses the distance control. This correction affects rendering only, with no audio or saved-state change.
+
 | Native workflow | HTML location |
 | --- | --- |
 | Measured shell picker and pair kits | Header picker and Library |

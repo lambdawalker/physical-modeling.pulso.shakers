@@ -22,6 +22,50 @@ int main(int argc,char** argv) {
         }
     }
     assert(sceneOver(0,backdrop)==backdrop&&sceneOver(foreground,backdrop)==foreground);
+    // The shared pair microphone uses the DSP's centimetre envelope. Shell
+    // drawings are approximate, but capsule distance and orientation are exact.
+    {
+        Panel mic;
+        namespace fx=pm::dsp::studio;
+        auto verify=[&] {
+            const auto recording=mic.studioPanel.values;
+            const auto primary=mic.studioPanel.pair();
+            mic.cameraChanged();
+            for(int b=0;b<2;++b){
+                const auto placement=recording.place(0,b);
+                const auto& proxy=mic.pose.pickup[b];
+                const bool active=placement.type()!=0||(!b&&mic.studioPanel.options.enabled(pm::model::sources));
+                assert(proxy.active==active);
+                if(!active)continue;
+                const auto& s=recording.slot[0];
+                pm::acoustic::Capsule capsule(placement,b?s[fx::angleB]:primary.angle);
+                for(int hand=0;hand<2;++hand){
+                    const auto scene=pm::acoustic::shaker(hand,false,.5);
+                    const double cm=b?s[fx::cmB]:primary.distance;
+                    const auto point=capsule.radial*((capsule.surface(scene.half)+cm)*10);
+                    assert(std::abs(proxy.position.x-point.x)<.0002&&std::abs(proxy.position.y-point.y)<.0002&&std::abs(proxy.position.z-point.z)<.0002);
+                }
+                assert(std::abs(proxy.axis.x-capsule.back.x)<1e-6&&std::abs(proxy.axis.y-capsule.back.y)<1e-6&&std::abs(proxy.axis.z-capsule.back.z)<1e-6);
+                assert(std::abs(proxy.across.x-capsule.across.x)<1e-6&&std::abs(proxy.across.y-capsule.across.y)<1e-6&&std::abs(proxy.across.z-capsule.across.z)<1e-6);
+                assert(proxy.pattern==std::max(1,placement.type()));
+            }
+            for(int i=0;i<int(fx::count+fx::extension(2));++i)
+                assert(recording.get(i)==mic.studioPanel.values.get(i));
+        };
+        verify();
+        assert(mic.pose.pickup[0].position.y==0&&std::abs(mic.pose.pickup[0].position.z-300)<1e-5);
+        mic.studioPanel.options.v[pm::model::sources]=0;verify();
+        assert(!mic.pose.pickup[0].active&&!mic.pose.pickup[1].active);
+        auto& s=mic.studioPanel.values.slot[0];
+        s[fx::polarB]=3;verify();assert(!mic.pose.pickup[0].active&&mic.pose.pickup[1].active);
+        s[fx::polarA]=2;
+        for(float cm:{4.f,24.f,120.f}){
+            mic.studioPanel.values.set(fx::distance,cm);
+            s[fx::cmB]=cm;s[fx::azA]=-47;s[fx::elA]=65;s[fx::backA]=1;
+            s[fx::azB]=83;s[fx::elB]=-35;s[fx::angleB]=72;
+            verify();
+        }
+    }
     Portable output;
     Panel p;
     auto write=[&](int i,float v){ p.feedback(i,v); };
