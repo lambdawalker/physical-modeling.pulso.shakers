@@ -56,7 +56,12 @@ constexpr float lastProfile=std::size(profiles)-1;
 // The original 18 inputs, two movement outputs and 16 routing slots stay put.
 static_assert(count==18 && HitA==18 && mapStart==20 && depthStart==36);
 constexpr int dials[]={PitchA,FillA,PanA,LevelA,PitchB,FillB,PanB,LevelB,
-                       Travel,Hardness,Bounce,Grip,Variation,Division,Room,Master,BrakeA,BrakeB};
+                       Hardness,Bounce,Master};
+constexpr bool retired(unsigned i){
+    if(i==Travel||i==Grip||i==Variation||i==Division||i==Room||i==Inertia||i==BrakeA||i==BrakeB)return true;
+    if(depthField(i)){int source=depthSource(i);return source==Travel||source==Grip||source==BrakeA||source==BrakeB;}
+    return false;
+}
 constexpr bool outputId(unsigned i){return i==HitA||i==HitB||i==TraceA||i==TraceB;}
 constexpr bool routeId(unsigned i){return (i>=mapStart&&i<depthStart)||i==BrakeMapA||i==BrakeMapB;}
 constexpr int routeFor(int i){return i>=BrakeA?BrakeMapA+i-BrakeA:mapStart+i;}

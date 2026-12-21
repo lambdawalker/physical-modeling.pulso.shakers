@@ -4,6 +4,7 @@
 #include <atomic>
 #include "Rattle.hpp"
 #include <pm/audio/outputs.hpp>
+#include <pm/audio/event_queue.hpp>
 #include <pm/dsp/room.hpp>
 #include <pm/midi/order.hpp>
 
@@ -12,10 +13,14 @@ using Buses=pm::audio::Outputs<maxSlots>;
 class Engine {
     std::array<float,total> executionData{};
     pm::play::Controls displacement;
-    pm::play::Book book()const{return Executions::book(executionData.data(),2);}
+    motion::Book book()const{return motion::book(executionData.data(),canonical.data());}
+    std::array<float,motion::size> canonical{};
+    float friction=40;
+    motion::Recipe sounding[2],repeating[2];
+    double motionAge[2]{};
+    int repeats[2]{},gripCC[16];
     pm::dsp::LiveDepths<Depths> depths;
     pm::dsp::LiveDepths<BrakeDepths> brakeDepths;
-    pm::dsp::Performance brakeRng[2];
     pm::dsp::Offsets<Depths,count> offset[2];
     double live(int d,int field)const{return offset[d].read(field,current[field],specs);}
 
@@ -30,53 +35,46 @@ class Engine {
     double beatSamples=0;
     void configure() {
         for(int d=0;d<2;++d)
-            voices[d].configure(int(patch[ModelA+d]),live(d,4*d),live(d,Grip)*.01);
+            voices[d].configure(int(patch[ModelA+d]),live(d,4*d),
+                gripCC[sourceChannel[d]]>=0?gripCC[sourceChannel[d]]/127.:sounding[d].grip(motionAge[d]*1000/rate));
     }
     void resetSound() {
         studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d) {
             offset[d].reset(d);
-            brakeRng[d].seed(0x62726b,d);
-            played[d]=rollProfile[d]={};voices[d].reset(rate,d); hits[d]=traces[d]=0;
+            played[d]={};voices[d].reset(rate,d); hits[d]=traces[d]=0;
+            sounding[d]=motion::Recipe{};motionAge[d]=0;repeats[d]=0;
         }
         room={};
         room.setup(rate,1);
         clock=0;
         configure();
     }
-    pm::play::Route played[2]{},rollProfile[2]{};
+    pm::play::Route played[2]{};
     int sourceChannel[2]{};
-    void excite(int d,int s,double speed,bool roll=false,bool direct=false) {
+    void excite(int d,motion::Recipe recipe,double speed,bool repeated=false) {
         offset[d].begin(target,specs,depths.active);
-        if(played[d].assigned()){
-            auto p=displacement.strike(book(),played[d],sourceChannel[d],offset[d].rng);
-            auto& delta=offset[d].delta;
-            delta[Travel]=100.*p[pm::play::X]/127.-target[Travel];
-            delta[Hardness]=100.*p[pm::play::Y]/127.-target[Hardness];
-            delta[Grip]=p[pm::play::Pressure]-target[Grip];
-            delta[Bounce]=p[pm::play::Release]-target[Bounce];
-        }
-        auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
-        double brake=-1.;
-        if(direct && patch[Inertia] && rawhide(voices[d].profile()) && (s==Push||s==Pull)){
-            const float depth=brakeDepths.active[depthId(BrakeA+d)];
-            brake=brakeRng[d].apply(target[BrakeA+d],0,100,depth)*.01;
-        }
+        recipe.set(motion::Travel,recipe[motion::Travel]+displacement.delta(sourceChannel[d],0)*100./127);
+        recipe.set(motion::Duration,recipe[motion::Duration]+displacement.delta(sourceChannel[d],1)*2);
+        if(!recipe[motion::Fixed])recipe.set(motion::Velocity,speed*127);
+        recipe.sample(offset[d].rng);
+        speed=recipe[motion::Velocity]/127.;
         if(studio.options.kind!=pm::model::legacy){
-            auto g=studio.perform(d);
-            auto& response=voices[d].responseModel=studio.emitters[d].response;
-            speed=std::clamp(speed*g.power*response.drive,.001,1.);
-            offset[d].delta[Travel]+=g.dx;
-            offset[d].delta[Hardness]+=g.dy-45*response.soft-15*g.tilt;
+            const auto g=studio.perform(d,true);
+            voices[d].responseModel=studio.emitters[d].response;
+            speed=std::clamp(speed*g.power,.001,1.);
+            recipe.set(motion::Travel,recipe[motion::Travel]+g.dx);
+            recipe.set(motion::Duration,recipe[motion::Duration]+g.dy);
+            recipe.set(motion::Brake,recipe[motion::Brake]-30*g.soft);
         }
-        double span=voices[d].strike(s,speed,hit(4*d+1),
-                 hit(Travel),hit(Bounce),target[Variation]*.01,brake);
+        sounding[d]=recipe;motionAge[d]=0;
+        configure();
+        const auto hit=[&](int i){return offset[d].read(i,target[i],specs)*.01;};
+        const double span=voices[d].strike(recipe,speed,hit(4*d+1),hit(Bounce),friction*.01);
         traces[d]=float(voices[d].lastPath());
-        studio.emit(d,pm::acoustic::shaker(d,s==Pull,hit(Travel)));
-        // One exact 24-bit UI value carries a sequence, held-roll flag,
-        // flight time, velocity and the actual direction of contact.
-        hits[d]=float(((++serial&31)<<19)|(unsigned(roll)<<18)|(unsigned(span+.5)<<10)|
-                      (unsigned(speed*127+.5)<<3)|s);
+        studio.emit(d,pm::acoustic::shaker(d,recipe[motion::Direction]!=0,recipe[motion::Travel]*.01));
+        hits[d]=float(((++serial&31)<<19)|(unsigned(repeated)<<18)|
+            (unsigned(std::min(255.,span)+.5)<<10)|(unsigned(speed*127+.5)<<3)|unsigned(recipe[motion::Direction]));
     }
     // MIDI overrides are temporary. The host patch stays in display units.
     void updateOverrides(){
@@ -85,17 +83,18 @@ class Engine {
             target[i]=overrides[i]?clean(i,s.lo+(overrides[i]-1)*((s.hi-s.lo)/127.f)):patch[i];
         }
         target[Master]=float(std::pow(10.,target[Master]*.05));
-        double step=beatSamples/stepsPerBeat[int(target[Division])];
-        if(interval>0&&step!=interval)
-            for(auto& v:voices)if(v.rolling>=0)v.next*=step/interval;
-        interval=step;
     }
     void message(const uint8_t* data) {
         int status=data[0]&240,channel=data[0]&15,key=data[1],value=data[2];
         if(key>127 || value>127) return;
         if(status==0xb0) {
             displacement.receive(book().mode(),channel,key,value);
-            if(depths.control(key,value)||brakeDepths.control(key,value))return;
+            if(key==1){gripCC[channel]=value;return;}
+            if(key==121)gripCC[channel]=-1;
+            // Retired CC words remain recalled but cannot intercept a live controller.
+            for(int i=Depths::first;i<Depths::end;++i)if(retired(i))depths.active[i]=0;
+            if(key==121){depths.reset();for(int i=Depths::first;i<Depths::end;++i)if(retired(i))depths.active[i]=0;}
+            else if(depths.control(key,value))return;
             if(key==121)overrides.fill(0);
             else if(key==120||key==123){resetSound();return;}
             else {
@@ -112,34 +111,39 @@ class Engine {
         }
         if(status!=0x90 && status!=0x80) return;
         if(!value||status==0x80){
-            for(auto& v:voices)if(v.rolling==key&&v.channel==channel)v.rolling=-1;
+            for(int d=0;d<2;++d)if(voices[d].rolling==key&&voices[d].channel==channel&&repeats[d]<0){voices[d].rolling=-1;repeats[d]=0;}
             return;
         }
         auto route=book().route(key);
         if(route.silent())return;
         if(key==stop&&!route.assigned()){resetSound();return;}
-        int n=route.assigned()?route.part*strokes+book().read(route)[pm::play::Gesture]:action(key);
-        if(n<0)return;
-        int d=n/strokes,s=n%strokes;
+        if(!route.assigned())return;
+        const int d=route.part;
+        auto recipe=book().recipe(route.index,d);
         auto& v=voices[d];
         played[d]=route;sourceChannel[d]=channel;
-        double speed=value/127.;
-        bool roll=s==Roll;
-        if(roll) {
-            rollProfile[d]=route;
-            v.rolling=key; v.channel=channel; v.next=interval; v.parity=1; v.velocity=speed;
-            s=Push;
+        v.rolling=-1;repeats[d]=0;
+        if(recipe[motion::Repeat]) {
+            repeating[d]=recipe;
+            v.rolling=key;v.channel=channel;v.next=rate*recipe[motion::Period]*.001;v.parity=1;v.velocity=value/127.;
+            repeats[d]=recipe[motion::Repeat]==1?1:-1;
         }
-        excite(d,s,speed,roll,!roll);
+        excite(d,recipe,value/127.,recipe[motion::Repeat]!=0);
     }
     static float limit(double x) {
         double a=std::abs(x);
         return float(a<=.75?x:std::copysign(1-.25/(1+4*(a-.75)),x));
     }
 public:
+    Engine(){studio.options.instrumentOwned=true;std::fill(std::begin(gripCC),std::end(gripCC),-1);}
+    pm::audio::EventQueue<motion::Audition,16> drafts;
     pm::dsp::studio::Rack<2> studio{.85,.57,2.1};
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i==motion::DurationA||i==motion::DurationB)return sounding[i-motion::DurationA][motion::Duration];
+        if(i==motion::PositionA||i==motion::PositionB)return voices[i-motion::PositionA].position();
+        if(i==motion::Friction)return friction;
+        if(i>=motion::first&&i<motion::end)return canonical[i-motion::first];
         if(i>=total||studioId(i))return 0;
         if(i>=BrakeDepths::first)return brakeDepths.patch[i];
         if(executionId(i))return executionData[i];
@@ -150,7 +154,14 @@ public:
         return patch[i];
     }
     void set(unsigned i,float value) {
+        if(i==motion::Friction){friction=motion::clean(i,value);return;}
+        if(i>=motion::first&&i<motion::end){canonical[i-motion::first]=motion::clean(i,value);return;}
         if(i>=total||studioId(i)||outputId(i))return;
+        if(retired(i)){
+            if(depthField(i)){if(i>=BrakeDepths::first)brakeDepths.patch[i]=clean(i,value);else depths.patch[i]=clean(i,value);}
+            else patch[i]=clean(i,value);
+            return;
+        }
         if(executionId(i)){executionData[i]=Executions::clean(i,value);return;}
         if(depthField(i)){
             value=clean(i,value);
@@ -177,7 +188,7 @@ public:
         overrides[i]=0;
     }
     std::atomic<unsigned> uiCommand{0};
-    void activate() {displacement.reset();depths.reset();brakeDepths.reset();rate=0;}
+    void activate() {displacement.reset();depths.reset();brakeDepths.reset();std::fill(std::begin(gripCC),std::end(gripCC),-1);rate=0;}
     void endRolls() {for(auto& v:voices) v.rolling=-1;}
     template<class Midi>
     void render(float** outputs,unsigned frames,const Midi* events,unsigned size,
@@ -198,13 +209,14 @@ public:
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
         if(uiCommand.exchange(0)==uiStop)resetSound();
         studio.bpm=bpm;studio.prepareAll(rate);
+        if(frames)drafts.drain([&](const motion::Audition& a){voices[a.part].rolling=-1;repeats[a.part]=0;excite(a.part,a.recipe,a.velocity/127.);});
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {
                 const auto& event=events[e++];
                 if(event.size==3) message(event.data);
             }
-            for(int j:{PitchA,PanA,LevelA,PitchB,PanB,LevelB,Hardness,Grip,Room,Master}) {
+            for(int j:{PitchA,PanA,LevelA,PitchB,PanB,LevelB,Hardness,Master}) {
                 double delta=target[j]-current[j];
                 current[j]=std::abs(delta)<.0001?target[j]:current[j]+smooth*delta;
             }
@@ -212,15 +224,17 @@ public:
             double l=0,r=0,send=0;
             for(int d=0;d<2;++d) {
                 auto& v=voices[d];
-                if(v.due()) excite(d,Pull,v.returnSpeed());
                 if(v.rolling>=0) {
                     if(v.next<=.00001) {
-                        played[d]=rollProfile[d];sourceChannel[d]=v.channel;
-                        excite(d,v.parity?Pull:Push,v.velocity,true);
-                        v.parity^=1; v.next+=interval;
+                        sourceChannel[d]=v.channel;
+                        auto recipe=repeating[d];if(v.parity)recipe.set(motion::Direction,!recipe[motion::Direction]);
+                        excite(d,recipe,v.velocity,true);
+                        v.parity^=1;v.next+=rate*recipe[motion::Period]*.001;
+                        if(repeats[d]>0&&!--repeats[d])v.rolling=-1;
                     }
                     --v.next;
                 }
+                ++motionAge[d];
                 double x=v.tick(live(d,Hardness)*.01)*live(d,d*4+3)*.0065;
                 double pan=live(d,d*4+2)*.01;
                 x=studio.process(d,x,v.radiation.scaled(live(d,d*4+3)*.0065));
@@ -239,8 +253,7 @@ public:
                     pair.left[i]=limit(a); pair.right[i]=limit(b);
                 } else {l+=a;r+=b;}
             }
-            double wl,wr;
-            room.tick(float(send*current[Room]*.006),wl,wr,rate);
+            double wl=0,wr=0;
             studio.returns(send,wl,wr);
             studio.monitor((send+.5*(wl+wr))*current[Master]);
             auto pair=multi?buses.wet():buses.voice(0);

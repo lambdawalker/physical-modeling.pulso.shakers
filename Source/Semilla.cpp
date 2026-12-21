@@ -2,6 +2,7 @@
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
 #include <cstring>
+#include <sstream>
 
 START_NAMESPACE_DISTRHO
 using namespace semilla;
@@ -12,7 +13,7 @@ class Semilla final : public Plugin {
     bool running=false;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Semilla(): Plugin(modelStart+pm::model::count,0,1) {
+    Semilla(): Plugin(motion::storageEnd,0,1) {
         engine.studio.options.setup(pm::model::grain,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
     }
     void initState(uint32_t,State& state) override{
@@ -20,6 +21,12 @@ public:
     }
     void setState(const char* key,const char* value) override {
         if(!std::strcmp(key,"pulsoIR")){engine.studio.measured.load(value,getSampleRate());return;}
+        if(!std::strcmp(key,"executionPreview")){
+            motion::Audition d;std::istringstream in(value);in>>d.part>>d.velocity;
+            if(d.part<0||d.part>=2||d.velocity<1||d.velocity>127)return;
+            for(int f=0;f<motion::Fields;++f){double x;if(!(in>>x)||!std::isfinite(x)||x<motion::specs[f].lo||x>motion::specs[f].hi)return;d.recipe.set(f,x);}
+            std::string trailing;if(in>>trailing)return;engine.drafts.push(d);return;
+        }
         if(std::strcmp(key,"stopPlayback")==0){engine.uiCommand.store(uiStop);return;}
     }
     const char* getLabel() const override { return DISTRHO_PLUGIN_NAME; }
@@ -39,6 +46,16 @@ public:
     }
 #endif
     void initParameter(uint32_t i, Parameter& p) override {
+        if(i>=motion::first){
+            char name[64],symbol[64];
+            std::snprintf(name,sizeof name,"Execution storage %u",i-motion::first);
+            std::snprintf(symbol,sizeof symbol,"motion_%u",i-motion::first);
+            p.name=name;p.symbol=symbol;p.hints=kParameterIsHidden|kParameterIsInteger|kParameterIsAutomatable;
+            p.ranges.min=p.ranges.def=0;p.ranges.max=16777215;
+            if(motion::output(i)){p.hints=kParameterIsOutput|kParameterIsHidden;p.ranges.min=-10;p.ranges.max=1000;}
+            if(i==motion::Friction){p.name="Material friction";p.symbol="grain_friction";p.unit="%";p.hints=kParameterIsAutomatable;p.ranges.max=100;p.ranges.def=40;}
+            return;
+        }
         if(i>=modelStart){
             auto& control=p;
 #include "vendor/pulso/common/include/pm/dsp/model_parameter.inc"
@@ -62,7 +79,8 @@ public:
             snprintf(symbol,sizeof symbol,"depth_%d%s",field,map?"_cc":"");
             p.name=name;p.symbol=symbol;p.unit=map?"":"%";
             p.hints=kParameterIsAutomatable;
-            if(map)p.hints|=kParameterIsHidden|kParameterIsInteger;
+            if(map||retired(i))p.hints|=kParameterIsHidden;
+            if(map)p.hints|=kParameterIsInteger;
             p.ranges.min=p.ranges.def=0;p.ranges.max=map?120:100;
             return;
         }
@@ -79,6 +97,7 @@ public:
         const auto& s=specs[i];
         p.name=s.name; p.symbol=s.symbol; p.unit=s.unit;
         p.hints=outputId(i) ? kParameterIsOutput|kParameterIsHidden : kParameterIsAutomatable;
+        if(retired(i))p.hints|=kParameterIsHidden;
         if (discrete(i)) {
             const unsigned choices=i==Division?std::size(divisions):i==Inertia?std::size(methods):std::size(profiles);
             p.hints|=kParameterIsInteger;
@@ -93,10 +112,12 @@ public:
         p.ranges.min=s.lo; p.ranges.max=s.hi; p.ranges.def=s.initial;
     }
     float getParameterValue(uint32_t i) const override {
+        if(i>=motion::first)return engine.get(i);
         if(i>=modelStart)return engine.studio.options.v[i-modelStart];
         if(studioId(i))return engine.studio.get(i-studioStart,fxCount);
         return engine.get(i); }
     void setParameterValue(uint32_t i, float v) override {
+        if(i>=motion::first){engine.set(i,v);return;}
         if(i>=modelStart){if(i<modelStart+pm::model::fields)engine.studio.options.set(i-modelStart,v);return;}
         if(studioId(i)){engine.studio.set(i-studioStart,v,fxCount);return;}
         engine.set(i,v); }

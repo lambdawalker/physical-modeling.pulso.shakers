@@ -176,7 +176,7 @@ class Draw {
             g.right(r.x+r.w-12,r.cy()+4,"v",accents[d]);
         }
         const char* names[]={"3D","Motion","−","+","Reset view"};
-        for(int i=0;i<2;++i)g.button(method(i),methods[i],int(panel.values[Inertia])==i);
+        g.button(editExecution,"Execution profile");
         for(int i=0;i<int(std::size(views));++i) {
             if(i>1 && !pose.threeD) break;
             auto r=views[i];
@@ -234,11 +234,6 @@ class Draw {
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
         } else {
             const char* hint="Click to shake    ·    Hold U or J to roll";
-            if(panel.values[Inertia]){
-                hint=panel.enabled(BrakeA)||panel.enabled(BrakeB)
-                    ?"Brake    ·    0% gradual    /    100% abrupt    ·    Push or Pull"
-                    :"Choose Maraca Large or Medium to use Inertia";
-            }
             text(viewport.cx(),449,hint,15,ink,1,true);
         }
         text(viewport.cx(),482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
@@ -255,11 +250,11 @@ class Draw {
             text(674,y+18,d?"RIGHT":"LEFT",12,d==panel.selected?accents[d]:muted,0,true);
         }
         for(int i:dials){
-            if(i>=BrakeA && !panel.values[Inertia])continue;
+            if(retired(i))continue;
             int var=depthId(i);
             if(var>=0&&panel.enabled(i))
-                control(i,true,panel.values[Inertia]).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.assignedCC(var));
-            auto dial=control(i,false,panel.values[Inertia]);
+                control(i,true,false).paint(g,panel.input,var,panel.get(var),0,100,{"%"},panel.assignedCC(var));
+            auto dial=control(i,false,false);
             auto s=specs[i];
             auto value=panel.values[i];
             bool brake=i==BrakeA||i==BrakeB;
@@ -284,6 +279,9 @@ class Draw {
                 else g.center(dial.value,divisions[int(value)],amber,pm::ui::mono);
             }
         }
+        auto friction=control(Travel);text(friction.knob.cx(),friction.cc.y-5,"Friction",12,ink,1,true);
+        friction.paint(g,panel.input,motion::Friction,panel.get(motion::Friction),0,100,{"%"},-1);
+        g.button(motionButton,"Edit this key's motion");
     }
     void triggers(){
         for(int n=0;n<16;++n){
@@ -300,7 +298,7 @@ class Draw {
         }
         int current=panel.padIndex();
         panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
-        const char* labels[]={"Travel","Hardness","Grip"};
+        const char* labels[]={"Hard","Bounce","Fill"};
         for(int j=1;j<4;++j){
             int i=panel.quick(j),var=depthId(i);
             if(var<0)continue;
@@ -332,7 +330,8 @@ public:
             if(panel.keyEditor.open())panel.keyEditor.paint(g,panel.input,panel.book());
             else controls();
         }
-        triggers();menu();
+        if(!panel.keyEditor.open())triggers();
+        menu();
         if(panel.stripVisible())panel.studioPanel.paint(g,panel.micStrip());
 #ifndef SEMILLA_PORTABLE_UI
         cairo_restore(c);

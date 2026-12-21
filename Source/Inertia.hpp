@@ -12,11 +12,13 @@ namespace semilla {
 struct HandPath {
     int steps=0;
     double exponent=2, entry=0;
+    static HandPath trajectory(bool returning,double travel,double duration,double brake,double speed=1) {
+        const int ticks=std::max(2,int(std::lround(duration*2)));
+        const double distance=1.4*std::clamp(travel,0.,1.)*std::clamp(speed,0.,1.);
+        return {ticks,2+6*std::clamp(brake,0.,1.),(returning?-2:2)*distance/ticks};
+    }
     static HandPath stroke(bool pull,double speed,double travel,double brake) {
-        double distance=.6+.8*travel;
-        double pace=.65+.35*speed*(127./90);
-        int ticks=int(std::lround(80*distance/pace));
-        return {ticks,2+6*brake,(pull?-2:2)*distance/ticks};
+        return trajectory(pull,travel,42,brake,speed);
     }
     double velocity(int step) const {
         if(step<=0)return entry;
@@ -59,7 +61,7 @@ public:
     double location(int i) const {return groups[i].x/groups[i].width;}
     void reset(){size=0;elapsed=0;hand=position=0;path={};}
 
-    void start(HandPath stroke,double fill,double rebound) {
+    void start(HandPath stroke,double fill,double rebound,double friction=.4,double geometry=1) {
         const int prior=size;
         size=12+int(36*fill);
         path=stroke;elapsed=0;hand=path.entry;position=0;rest=rebound;
@@ -68,7 +70,7 @@ public:
             // Stratified clearances and different lengths through the oval.
             // The groups remain identifiable as Fill changes between notes.
             double u=std::fmod(.5+i*.61803398875,1.);
-            double width=(.68-.32*fill)*(.7+.55*std::fmod(i*.41421356,1.));
+            double width=geometry*(.68-.32*fill)*(.7+.55*std::fmod(i*.41421356,1.));
             if(i>=prior) {
                 double gap=(.0001+.48*u*u*u)*width;
                 g.x=hand>0?width-gap:gap;
@@ -77,7 +79,7 @@ public:
                 g.x*=width/g.width;
             }
             g.width=width;
-            g.drag=.997-.006*std::fmod(.34+i*.754877666,1.);
+            g.drag=std::exp(-(.001+.018*friction)*(.6+.8*std::fmod(.34+i*.754877666,1.)));
             g.landed=false;
         }
     }

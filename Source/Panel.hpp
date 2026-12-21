@@ -4,6 +4,8 @@
 #include "Scene.hpp"
 #include "Controls.hpp"
 #include "Inertia.hpp"
+#include "Execution.hpp"
+#include <pm/ui/execution_editor.hpp>
 #include <chrono>
 #include <cctype>
 #include <string_view>
@@ -20,7 +22,8 @@ constexpr Rect panic{954,14,150,38};
 constexpr Rect kit(int i){return {34+(i%3)*356,168+int(i/3)*94,340,80};}
 constexpr pm::ui::Slots strip{{444,10,430,46},2,2};
 constexpr Rect pad(int n){return {120+n%8*123,525+n/8*52,117,45};}
-constexpr Rect method(int i){return {199+101*i,88,95,29};}
+constexpr Rect editExecution{199,88,196,29};
+constexpr Rect motionButton{680,414,310,32};
 constexpr Dial control(int i,bool depth=false,bool inertia=false){
     bool brake=i==BrakeA||i==BrakeB;
     bool compact=brake||(inertia&&i<8);
@@ -57,22 +60,23 @@ struct Preview {
     double alpha=0,swing=0;
     GrainMotion grains;
     std::array<double,48> tail{};
-    void sample(const Flash& f,unsigned path,Clock::time_point now){
+    void sample(const Flash& f,unsigned path,Clock::time_point now,double duration,double friction,int model){
         alpha=swing=0;
-        if(!path || f.key()>Pull || !f.data)return;
+        if(!path || !f.data)return;
         double age=std::chrono::duration<double>(now-f.start).count();
-        if(age<0 || age>=.56)return;
+        const double window=std::max(.56,(duration*.001+.17)*4);
+        if(age<0 || age>=window)return;
         const auto trace=MotionTrace::decode(path);
-        auto stroke=HandPath::stroke(f.stroke()==Pull,f.velocity(),trace.travel,trace.brake);
+        auto stroke=HandPath::trajectory(f.stroke()==Pull,trace.travel,duration,trace.brake,f.velocity());
         grains.reset();
-        grains.start(stroke,trace.fill,trace.bounce);
+        grains.start(stroke,trace.fill,trace.bounce,std::clamp(friction*.01+(profiles[model].shape==Shape::Cabasa?.2:0),0.,1.),std::clamp(profiles[model].widthMs/60.,.4,2.2));
         int step=int(age*500); // Four times slower than the audio.
         for(int j=0;j<=step && grains.active();++j){
             if(j==std::max(0,step-12))
                 for(int k=0;k<grains.count();++k)tail[k]=grains.location(k);
             if(j!=step)grains.step([](int,double,bool){});
         }
-        alpha=std::min(1.,(.56-age)/.22);
+        alpha=std::min(1.,(window-age)/.22);
         swing=.65*std::abs(grains.travel())*alpha;
     }
 };
@@ -98,7 +102,7 @@ public:
     Scene scene;
     Patch values=defaults;
     int quick(int j) const{
-        const int controls[]={Travel,Hardness,Grip};
+        const int controls[]={Hardness,Bounce,FillA+4*selected};
         return controls[j-1];
     }
     pm::ui::PianoLabel pianoLabel(int n)const{
@@ -111,25 +115,25 @@ public:
         char key=n==first+k?char(std::toupper(keys[k])):0;
         return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==selected,k/8};
     }
-    pm::ui::KeyEditor keyEditor;
-    pm::play::Book book()const{return Executions::book(depths,2);}
+    pm::ui::ExecutionEditor<motion::Book,motion::Draft> keyEditor;
+    std::array<float,motion::storageEnd-motion::first> canonical{};
+    motion::Book book()const{return motion::book(depths,canonical.data());}
     float depths[total]{};
     int assignedCC(int id)const{
         if(isDepth(id))return int(depths[depthMap(id)])-1;
         int cc=controller(routes,id);
-        return Depths::find(depths,cc)>=0||BrakeDepths::find(depths,cc)>=0?-1:cc;
+        for(int j=Depths::first;j<Depths::route;++j)if(!retired(j)&&depths[Depths::map(j)]==cc+1)return -1;
+        return cc;
     }
     Routes routes{};
     pm::ui::Entry input;
     float get(int i)const{
+        if(i>=motion::first&&i<motion::storageEnd)return canonical[i-motion::first];
         if(i<0||i>=total)return 0;
         if(executionId(i)||depthField(i))return depths[i];
         return routeId(i)?float(routes[dialFor(i)]):values[i];
     }
-    bool enabled(int i)const{
-        if(isDepth(i))i=depthSource(i);
-        return (i!=BrakeA && i!=BrakeB) || (values[Inertia] && rawhide(int(values[ModelA+i-BrakeA])));
-    }
+    bool enabled(int i)const{return !retired(i);}
     int preset()const{
         for(int i=0;i<int(std::size(kits));++i)
             if(kits[i].left==values[ModelA]&&kits[i].right==values[ModelB])return i;
@@ -164,7 +168,7 @@ public:
                 return;
             }
         }
-        input.key(key,[&](int i,float v){write(i,clean(i,v));},[&](int i,int cc){
+        input.key(key,[&](int i,float v){write(i,i>=motion::first?motion::clean(i,v):clean(i,v));},[&](int i,int cc){
             Depths::clear(depths,cc,write);
             BrakeDepths::clear(depths,cc,write);
             if(cc>=0)for(int j:dials)if(j!=i&&routes[j]==cc+1)write(routeFor(j),0);
@@ -174,21 +178,21 @@ public:
     art::Pose pose;
     Flash flashes[2];
     Preview previews[2];
-    int drag=-1, hover=-1,menu=-1,choice=-1;
+    int drag=-1, hover=-1,menu=-1,choice=-1,tapRelease=-1;
     bool dirty=true;
     bool movingCamera() const { return rotating; }
     void updatePose() {
         for(int d=0;d<2;++d) appearance(pose.hands[d],int(values[ModelA+d]),d);
         rebuild();
     }
-    Panel() { updatePose(); }
+    Panel() {studioPanel.options.instrumentOwned=true;canonical[motion::Friction-motion::first]=40; updatePose(); }
     bool animate(Clock::time_point now) {
         bool moved=false;
         for (int d=0;d<2;d++) {
             auto& f=flashes[d];
             auto& h=pose.hands[d];
             auto& preview=previews[d];
-            preview.sample(f,pose.motion?unsigned(values[TraceA+d]):0,now);
+            preview.sample(f,pose.motion?unsigned(values[TraceA+d]):0,now,get(motion::DurationA+d),get(motion::Friction),int(values[ModelA+d]));
             if(!pose.threeD)continue;
             if(preview.alpha>0){
                 h.age=0; h.span=float(f.span()); h.gesture=f.stroke();
@@ -215,6 +219,7 @@ public:
         return true;
     }
     void feedback(unsigned i,float v) {
+        if(i>=motion::first&&i<motion::storageEnd){canonical[i-motion::first]=motion::clean(i,v);dirty=true;return;}
         if (i>=total||studioId(i)) return;
         v=clean(i,v);
         if(executionId(i)||depthField(i)){depths[i]=v;dirty=true;return;}
@@ -241,7 +246,7 @@ public:
     }
     bool sustained(int note)const{
         auto r=book().route(note);
-        return r.assigned()?book().read(r)[pm::play::Gesture]==Roll:!r.silent()&&isRoll(note);
+        return r.assigned()?book().recipe(r.index,r.part)[motion::Repeat]==2:false;
     }
     int letter(unsigned key,bool press) {
         if (key>=128) return -1;
@@ -292,6 +297,7 @@ public:
             dirty=true;
         } else if (drag>=0) {
             if(isDepth(drag)){write(drag,turn.value(y,0,100));return;}
+            if(drag==motion::Friction){write(drag,turn.value(y,0,100));return;}
             auto s=specs[drag];
             write(drag,turn.value(y,s.lo,s.hi));
         } else if (movePiano(x)) {
@@ -306,6 +312,7 @@ public:
     int down(int x,int y,bool right, Write write) {
         dirty=true;
         input.cancel();
+        if(keyEditor.open()){keyEditor.down(x,y,right,input,book(),write);return -1;}
         if(menu<0){
             if(int midi=keyboard().configAt(x,y);midi>=0){
                 keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
@@ -333,9 +340,7 @@ public:
             if(strip.cell(d).contains(x,y)){select(d,first);return -1;}
             if(profileBox(d).contains(x,y)){selected=menu=d;hover=choice=-1;return -1;}
         }
-        for(int i=0;i<2;++i)if(method(i).contains(x,y)){
-            write(Inertia,float(i));return -1;
-        }
+        if(editExecution.contains(x,y)||motionButton.contains(x,y)){keyEditor.choose(first+padIndex(),selected);return -1;}
         for (int i=0;i<int(std::size(views));++i) {
             if (i>1 && !pose.threeD) break;
             if (!views[i].contains(x,y)) continue;
@@ -368,11 +373,15 @@ public:
             if(var<0)continue;
             if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
+        if(control(Travel).contains(x,y)){
+            auto dial=control(Travel);if(dial.start(input,motion::Friction,x,y,{"%"}))return -1;
+            if(right)write(motion::Friction,40);else{drag=motion::Friction;turn={y,get(motion::Friction)};}return -1;
+        }
         for(int i:dials){
             if(!enabled(i))continue;
             int var=depthId(i);
             if(var>=0){
-                auto outer=control(i,true,values[Inertia]);
+                auto outer=control(i,true,false);
                 if(outer.contains(x,y)){
                     if(!outer.start(input,var,x,y,{"%"})){
                         if(right)write(var,0);
@@ -381,7 +390,7 @@ public:
                     return -1;
                 }
             }
-            auto r=control(i,false,values[Inertia]);
+            auto r=control(i,false,false);
             if(!r.contains(x,y))continue;
             if(i<8)selected=i/4;
             if(i==BrakeA||i==BrakeB)selected=i-BrakeA;
@@ -403,6 +412,7 @@ public:
         return first+n;
     }
     int hold(Clock::time_point now) {
+        if(!scrolling&&pianoNote>=0&&!sustained(pianoNote)&&now-pianoStart>std::chrono::milliseconds(600)){keyEditor.choose(pianoNote,selected);pianoNote=-1;dirty=true;return -1;}
         if(!scrolling && sustained(pianoNote) && padRoll<0 &&
            now-pianoStart>std::chrono::milliseconds(105)) {
             padRoll=pianoNote;
@@ -420,7 +430,7 @@ public:
         if(padRoll>=0) {note=keyOff+padRoll;padRoll=-1;return note;}
         // For a drag-scroll keyboard the down gesture is deliberately silent.
         if(book().route(note).assigned()){
-            if(sustained(note))return -1; // A roll starts after the hold threshold.
+            if(sustained(note))tapRelease=note; // A tap releases after its initial motion.
             return note;
         }
         // A tapped roll key plays a pair. Keys, pads and MIDI support holds.
