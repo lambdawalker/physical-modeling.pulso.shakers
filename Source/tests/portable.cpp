@@ -7,6 +7,20 @@
 #include <string>
 using namespace semilla;
 int main(int argc,char** argv) {
+    // Software/Cairo use premultiplied overlays and match WebGL source-over.
+    constexpr unsigned backdrop=0xff10161a,foreground=0xfffbb168;
+    unsigned pixel=0;
+    double expected[3]={double(backdrop&255),double((backdrop>>8)&255),double((backdrop>>16)&255)};
+    for(int layer=0;layer<2;++layer){
+        pixel=scenePattern(pixel,foreground);assert((pixel>>24)<255);
+        auto composed=sceneOver(pixel,backdrop);
+        for(int c=0;c<3;++c){
+            int shift=8*c;expected[c]=((foreground>>shift)&255)*(48./255)+expected[c]*(207./255);
+            assert(((pixel>>shift)&255)<=(pixel>>24));
+            assert(std::abs(double((composed>>shift)&255)-expected[c])<3);
+        }
+    }
+    assert(sceneOver(0,backdrop)==backdrop&&sceneOver(foreground,backdrop)==foreground);
     Portable output;
     Panel p;
     auto write=[&](int i,float v){ p.feedback(i,v); };
