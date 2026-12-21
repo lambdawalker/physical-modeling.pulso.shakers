@@ -33,7 +33,11 @@ void browserLayout(bool catalog) override {
         for(int f=0;f<fx::localCount;++f)EM_ASM({Module.semillaCatalog.categories[$0]=(["Microphones","Recording"]);},p.local(mic,f));
         for(int f=0;f<pm::model::fields;++f)if(p.options.exposes(f))EM_ASM({(Module.semillaCatalog.categories[$0]||=[]).push("Studio","Model","I/O");},p.options.base+f);
     }
-    EM_ASM({Module.semillaLayout=({slot:$0,count:2,max:2,profile:$1,profileNote:$2,catalog:Module.semillaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8},work:{factoryKits:[],mode:$9,modeId:$10,positions:[$11,$12]}});},panel.selected,int(panel.values[ModelA+panel.selected]),first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,panel.book().mode(),Executions::first+pm::play::Book::modeId,panel.get(motion::PositionA),panel.get(motion::PositionB));
+    EM_ASM({Module.semillaLayout=({slot:$0,count:2,max:2,slots:[],profile:$1,profileNote:$2,catalog:Module.semillaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8,vibration:!!$13},work:{factoryKits:[],mode:$9,modeId:$10,positions:[$11,$12]}});},panel.selected,int(panel.values[ModelA+panel.selected]),first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,panel.book().mode(),Executions::first+pm::play::Book::modeId,panel.get(motion::PositionA),panel.get(motion::PositionB),panel.pose.motion);
+    for(int d=0;d<2;++d){
+        const int model=int(panel.values[ModelA+d]);
+        EM_ASM({Module.semillaLayout.slots.push({name:UTF8ToString($0),code:UTF8ToString($1)});},profiles[model].name,codes[model]);
+    }
     for(int i=0;i<int(std::size(kits));++i)EM_ASM({Module.semillaLayout.work.factoryKits.push({id:$0,label:UTF8ToString($1)});},i,kits[i].name);
     EM_ASM({Module.onLayout(Module.semillaLayout);});
 }

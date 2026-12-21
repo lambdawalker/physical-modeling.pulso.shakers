@@ -33,6 +33,18 @@ const server=http.createServer((req,res)=>{
   const tab=name=>page.locator('.instrument-tabs').getByRole('button',{name,exact:true});
   const shots=process.env.SCREENSHOT_DIR;if(shots)fs.mkdirSync(shots,{recursive:true});
   const shot=async name=>{if(shots)await page.screenshot({path:path.join(shots,`Semilla-${name}.png`),fullPage:true});};
+  const hands=page.locator('.slot-strip .slot-card[data-slot]'),preset=page.getByLabel('Hand preset',{exact:true});
+  assert.equal(await hands.count(),2);
+  assert.match(await hands.nth(0).textContent(),/MAR LG/);assert.match(await hands.nth(1).textContent(),/MAR MD/);
+  assert.match(await hands.nth(0).getAttribute('aria-label'),/Maraca Large/);
+  assert.equal(await page.locator('.add-drum').isVisible(),false);assert.equal(await page.locator('.remove-drum').isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Hands',exact:true}).isVisible(),false);
+  const vibration=page.getByRole('button',{name:'Vibration',exact:true});assert.equal(await vibration.getAttribute('aria-pressed'),'true');
+  await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),'false');await vibration.click();assert.equal(await vibration.getAttribute('aria-pressed'),'true');
+  await preset.selectOption('0');await page.waitForFunction(()=>document.querySelector('.slot-strip button').textContent.includes('CAB MI'));
+  await hands.nth(1).click();await preset.selectOption('15');await page.waitForFunction(()=>document.querySelectorAll('.slot-strip button')[1].textContent.includes('ST GR'));
+  assert.match(await hands.nth(0).textContent(),/CAB MI/);assert.match(await hands.nth(1).getAttribute('aria-label'),/Studio Grain/);
+  await preset.selectOption('10');await hands.nth(0).click();await preset.selectOption('9');
   await shot('desktop');
   await tab('Studio').click();await page.getByRole('tab',{name:'Bodies',exact:true}).waitFor();
   await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
@@ -91,7 +103,7 @@ const server=http.createServer((req,res)=>{
   const recalled=await saved();await page.evaluate(async()=>{const state=await window.testNode.getState();await window.testNode.setState(state);});assert.deepEqual(await saved(),recalled);
   for(const query of ['Travel','Grip','Humanize','Roll rate','Inertia','Left brake','Execution storage']){await search.fill(query);const titles=await page.locator('.knobs .knob-title').allTextContents();assert(!titles.some(t=>t===query||t.startsWith('Execution storage')),query);}
   await search.fill('');
-  await page.locator('.camera-controls summary').click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);
+  await page.locator('.camera-settings > summary').click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);
   const landscape=await page.evaluate(()=>JSON.parse(localStorage.getItem('semilla-camera-v1')).landscape);assert(landscape&&Number.isFinite(landscape.yaw));
   await open(36);await page.setViewportSize({width:390,height:844});await page.waitForFunction(oldZoom=>{const p=JSON.parse(localStorage.getItem('semilla-camera-v1'))?.portrait;return p?.focus&&p.zoom>oldZoom;},landscape.zoom);assert((await dialog.boundingBox()).width<=390);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot('phone');await dialog.locator('footer .cancel').click();
   const button=page.locator('.piano button[data-midi="36"]');await button.scrollIntoViewIfNeeded();const box=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height*.8}]});await page.waitForTimeout(650);await dialog.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await dialog.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
@@ -101,6 +113,8 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('semilla-camera-v1')).landscape),landscape,'Landscape scene survives portrait and renderer changes');
   const stage=page.locator('.stage-panel');await stage.locator(':scope > summary').click();await page.waitForTimeout(100);assert.equal(await stage.getAttribute('open'),null);
   await page.selectOption('#view','native');await page.waitForFunction(()=>!document.querySelector('#view').disabled);await page.selectOption('#view','html');await page.locator('.knob input').first().waitFor();assert.equal(await page.locator('.stage-panel').getAttribute('open'),null,'Collapsed scene persists');
+  assert.equal(await page.locator('.stage-zone').isVisible(),false);await page.getByRole('button',{name:'Expand 3D view',exact:true}).click();
+  await page.locator('.stage-zone').waitFor({state:'visible'});assert.notEqual(await stage.getAttribute('open'),null);assert.deepEqual(await saved(),recalled,'Collapse and restoration preserve the execution bank');
   assert.deepEqual(errors,[]);
   console.log('Semilla browser: native panels, shared/copy transactions, audition, motion graph, state recall, phone and touch passed');
  }finally{await browser.close();server.close();}
