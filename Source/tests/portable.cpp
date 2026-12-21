@@ -63,6 +63,8 @@ int main(int argc,char** argv) {
     p.keyEditor.choose(36,0);p.keyEditor.ensure(p.book());
     p.keyEditor.draft.edit(motion::Duration,300);p.type(27,write);
     assert(!p.keyEditor.open()&&p.book().recipe(8)[motion::Duration]==42);
+    auto profilesBeforeKit=p.canonical;
+    for(int kit=0;kit<int(std::size(kits));++kit){p.load(kit,[&](int id,float value){assert(!retired(id)&&!executionId(id)&&id<motion::first);write(id,value);});assert(p.canonical==profilesBeforeKit);}
     // Long press opens single and sustained motion keys; any sounding repeat is released.
     for(int note:{36,first+Roll}){
         auto key=p.keyboard().keys[note].rect;int x=key.cx(),y=key.y+key.h-5;

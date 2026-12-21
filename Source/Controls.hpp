@@ -112,10 +112,10 @@ constexpr Patch defaults=[] {
     for(int i=0;i<total;++i) p[i]=specs[i].initial;
     return p;
 }();
-struct Kit { const char* name; int left,right; float travel,hardness,bounce; };
+struct Kit { const char* name; int left,right; float hardness,bounce; };
 constexpr Kit kits[]={
-    {"Rawhide",9,10,50,50,45}, {"Baskets",3,4,45,60,34}, {"Cabasa",2,1,68,55,22},
-    {"Studio",15,6,38,44,30}, {"Samba",7,12,52,47,52}, {"Beads",13,8,59,42,54}
+    {"Rawhide",9,10,50,45}, {"Baskets",3,4,60,34}, {"Cabasa",2,1,55,22},
+    {"Studio",15,6,44,30}, {"Samba",7,12,47,52}, {"Beads",13,8,42,54}
 };
 constexpr bool discrete(unsigned i){return i==Division || i==ModelA || i==ModelB || i==Inertia;}
 inline float clean(unsigned i,float v){

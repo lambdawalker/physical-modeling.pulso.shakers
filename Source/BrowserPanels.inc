@@ -25,6 +25,7 @@ void browserLayout(bool catalog) override {
         EM_ASM({Module.semillaCatalog.groups.Mix.push(String($0));Module.semillaCatalog.categories[$0]=(["Mix","Output"]);},Master);
         EM_ASM({Module.semillaCatalog.groups.Play.push(String($0),String($1));},panel.selected*4+LevelA,Master);
         for(int i=0;i<int(std::size(profiles));++i)EM_ASM({Module.semillaCatalog.profiles.push({id:$0,name:UTF8ToString($1)});},i,profiles[i].name);
+        for(int d=0;d<2;++d)EM_ASM({Module.semillaCatalog.owners[$0]={slot:$1};Module.semillaCatalog.categories[$0]=(["Body","Shell","Instrument"]);Module.semillaCatalog.choices[$0]=Module.semillaCatalog.profiles.map(p=>p.name);},ModelA+d,d);
         for(int f=pm::model::hands;f<=pm::model::rightTouch;++f)if(p.options.exposes(f))EM_ASM({(Module.semillaCatalog.groups.Player||=[]).push(String($0));Module.semillaCatalog.categories[$0]=(["Player","Hands","Variation"]);},p.options.base+f);
         for(int f=0;f<fx::globalCount;++f)EM_ASM({Module.semillaCatalog.categories[$0]=[$1?"Room Space FX Recording":"Shape FX Recording"];},p.global(f),f>=fx::syncNote&&f<=fx::impulse);
         for(int f=0;f<fx::count;++f)EM_ASM({Module.semillaCatalog.categories[$0]=(["Microphones","FX","Recording"]);},studioStart+f);

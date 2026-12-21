@@ -145,7 +145,7 @@ public:
     template<class Write>void load(int i,Write write){
         auto k=kits[i];
         write(ModelA,k.left);write(ModelB,k.right);
-        write(Travel,k.travel);write(Hardness,k.hardness);write(Bounce,k.bounce);
+        write(Hardness,k.hardness);write(Bounce,k.bounce);
         for(int j:{PitchA,FillA,PitchB,FillB})write(j,defaults[j]);
     }
     template<class Write>void type(unsigned key,Write write){

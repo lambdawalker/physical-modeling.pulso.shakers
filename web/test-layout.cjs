@@ -45,7 +45,7 @@ const server=http.createServer((req,res)=>{
   await tab('MIDI').click();assert(await page.getByRole('tab',{name:'MIDI',exact:true}).isVisible());
   await tab('All').click();
   const search=page.getByRole('searchbox');await search.fill('Body');assert(await page.locator('.knobs .knob').count()>0);await search.press('Escape');
-  await search.fill('pitch');await page.locator('.search-scope').click();assert.equal(await page.locator('.knob-slot').count(),2);await page.locator('.clear-search').click();
+  await search.fill('pitch');await page.locator('.search-scope').click();assert.equal(await page.locator('.knob-slot').count(),2);await search.fill('shell');assert.equal(await page.locator('.knob-slot').count(),2);assert.equal(await page.locator('.choice-value').count(),2);await page.locator('.search-scope').click();assert.equal(await page.locator('.knobs .knob').count(),1);await page.locator('.clear-search').click();
   const dialog=page.locator('.execution-editor'),field=name=>dialog.getByRole('spinbutton',{name:name+' value',exact:true});
   const open=async note=>{await page.locator(`.piano button[data-midi="${note}"]`).click({modifiers:['Control']});await dialog.waitFor({state:'visible'});};
   const change=async(name,value)=>{await field(name).fill(String(value));await field(name).press('Enter');};
@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{
   await search.fill('');
   await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);
   const landscape=await page.evaluate(()=>JSON.parse(localStorage.getItem('semilla-camera-v1')).landscape);assert(landscape&&Number.isFinite(landscape.yaw));
-  await open(36);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);assert((await dialog.boundingBox()).width<=390);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot('phone');await dialog.locator('footer .cancel').click();
+  await open(36);await page.setViewportSize({width:390,height:844});await page.waitForFunction(oldZoom=>{const p=JSON.parse(localStorage.getItem('semilla-camera-v1'))?.portrait;return p?.focus&&p.zoom>oldZoom;},landscape.zoom);assert((await dialog.boundingBox()).width<=390);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot('phone');await dialog.locator('footer .cancel').click();
   const button=page.locator('.piano button[data-midi="36"]');await button.scrollIntoViewIfNeeded();const box=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height*.8}]});await page.waitForTimeout(650);await dialog.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await dialog.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
   await page.evaluate(()=>window.originalNode=window.testNode);await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert(await page.evaluate(()=>window.testNode===window.originalNode));assert.deepEqual(await saved(),recalled);
   await page.setViewportSize({width:1280,height:1100});await shot('native');
