@@ -41,7 +41,7 @@ The shared microphone pair is drawn at the DSP capsule coordinates, with distanc
 
 Semilla has no native sequencer; no synthetic sequencer UI is added. The standalone stores its execution bank atomically in `execution-v2.txt`, with full validation and fallback to the old `execution-v1.txt`. Plugin hosts and WAM serialize the append-only bank. HTML shares the outer preset save/load workflow. Scene orbit, pan, zoom and portrait/landscape memory use the Common shell.
 
-The HTML hand cards use the current native shell names and short codes, including changes from automation and pair presets. The pair remains fixed at two hands. The scene's Vibration toggle reflects the native Motion state; no separate rendered-hands or strike-surface control is exposed.
+The HTML hand cards use the current native shell names and short codes, including changes from automation and pair presets. The pair remains fixed at two hands. The scene's Vibration toggle reflects the native Motion state; no separate rendered-hands or strike-surface control is exposed. The scene and control panels share a height. Drag the dividers, or focus them and use the arrow keys, to resize the workspace. Width, height and scene collapse persist across renderer changes; Expand 3D view restores the scene without changing the execution bank.
 
 ## Compatibility
 

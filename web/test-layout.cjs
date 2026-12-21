@@ -78,7 +78,10 @@ const server=http.createServer((req,res)=>{
   for(const hand of [0,1]){
    await dialog.locator('.part').selectOption(String(hand));await change('Travel',hand?73:81);
    assert.equal(await dialog.locator('.surface-physical').isVisible(),false);assert.equal(await dialog.locator('.surface-selectors [data-surface]').count(),0);
-   await dialog.getByRole('button',{name:'Play on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.waitForTimeout(150);
+   await dialog.getByRole('button',{name:'Play on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});
+   // A visible resized stage must continue drawing before its native guide can
+   // be used. This catches stale offscreen observations in a batched callback.
+   await page.waitForFunction(()=>{const c=document.querySelector('.stage-canvas canvas'),width=Math.round(c.clientWidth*Math.min(devicePixelRatio,1.5));return c.width===width&&c.height===Math.round(width*240/604);},null,{timeout:5000});
    const hit=hand?'b_hit':'a_hit',trace=hand?'b_path':'a_path',beforeHit=await live(hit),preferred=await scenePoint(hand?444:216,283);
    const clip=await page.locator('.stage-canvas').evaluate(e=>{const r=e.getBoundingClientRect();return{left:Math.max(0,r.left),top:Math.max(0,r.top),right:Math.min(innerWidth,r.right),bottom:Math.min(innerHeight,r.bottom)};});
    const inside=p=>p.x>clip.left+2&&p.x<clip.right-2&&p.y>clip.top+2&&p.y<clip.bottom-2;
