@@ -18,6 +18,10 @@ const server=http.createServer((req,res)=>{
   page.on('pageerror',error=>errors.push(error.stack||error.message));
   await page.addInitScript(({webgl1})=>{
    if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
+   window.sceneVisibility=[];window.scenePointers=[];
+   const Observer=IntersectionObserver;
+   window.IntersectionObserver=class extends Observer{constructor(callback,options){super((entries,observer)=>{for(const entry of entries)window.sceneVisibility.push({time:performance.now(),tag:entry.target.tagName,class:entry.target.className,visible:entry.isIntersecting,ratio:entry.intersectionRatio,rect:entry.boundingClientRect.toJSON()});callback(entries,observer);},options);}};
+   document.addEventListener('pointerdown',e=>{if(e.target.closest?.('.stage-canvas')){window.scenePointers.push({x:e.clientX,y:e.clientY,target:e.target.tagName});window.scenePointers=window.scenePointers.slice(-5);}},{capture:true});
    window.audioProbe={peak:0,frames:0,finite:true,script:0,worklet:0};
    const original=AudioContext.prototype.createScriptProcessor;
    AudioContext.prototype.createScriptProcessor=function(...args){window.audioProbe.script++;return original.apply(this,args);};
@@ -131,8 +135,8 @@ const server=http.createServer((req,res)=>{
    const detail=await page.evaluate(()=>{
     const canvas=document.querySelector('.stage-canvas canvas'),clip=canvas?.closest('.stage-canvas');
     const rect=e=>e?.getBoundingClientRect().toJSON();
-    const ancestors=[];for(let e=canvas;e;e=e.parentElement)ancestors.push({tag:e.tagName,class:e.className,scrollLeft:e.scrollLeft,scrollTop:e.scrollTop,overflow:getComputedStyle(e).overflow});
-    return {metrics:document.querySelector('#metrics')?.textContent,frame:{width:canvas?.width,height:canvas?.height},canvas:rect(canvas),clip:rect(clip),scroll:{x:scrollX,y:scrollY},ancestors,auditions:window.sceneAuditions?.length,audio:window.audioProbe};
+    const ancestors=[];for(let e=canvas;e;e=e.parentElement)ancestors.push({tag:e.tagName,class:e.className,scrollLeft:e.scrollLeft,scrollTop:e.scrollTop,overflow:getComputedStyle(e).overflow,display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,opacity:getComputedStyle(e).opacity});
+    return {visibilityState:document.visibilityState,hidden:document.hidden,metrics:document.querySelector('#metrics')?.textContent,frame:{width:canvas?.width,height:canvas?.height,clientWidth:canvas?.clientWidth,clientHeight:canvas?.clientHeight},visibility:window.sceneVisibility?.slice(-12),pointers:window.scenePointers,canvas:rect(canvas),clip:rect(clip),scroll:{x:scrollX,y:scrollY},ancestors,auditions:window.sceneAuditions?.length,audio:window.audioProbe};
    }).catch(()=>null);
    console.error('Semilla browser diagnostics:',JSON.stringify({errors,...detail}));
    if(process.env.SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'Semilla-failure.png'),fullPage:true}).catch(()=>{});
