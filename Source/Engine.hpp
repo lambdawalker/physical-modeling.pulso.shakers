@@ -78,6 +78,15 @@ class Engine {
         hits[d]=float(((++serial&31)<<19)|(unsigned(repeated)<<18)|
             (unsigned(std::min(255.,span)+.5)<<10)|(unsigned(speed*127+.5)<<3)|unsigned(recipe[motion::Direction]));
     }
+    void beginMotion(int d,const motion::Recipe& recipe,double speed,int key,int channel,bool held){
+        auto& v=voices[d];sourceChannel[d]=channel;v.rolling=-1;repeats[d]=0;
+        if(recipe[motion::Repeat]&&(held||recipe[motion::Repeat]==1)){
+            repeating[d]=recipe;v.rolling=key;v.channel=channel;
+            v.next=rate*recipe[motion::Period]*.001;v.parity=1;v.velocity=speed;
+            repeats[d]=recipe[motion::Repeat]==1?1:-1;
+        }
+        excite(d,recipe,speed,recipe[motion::Repeat]!=0);
+    }
     // MIDI overrides are temporary. The host patch stays in display units.
     void updateOverrides(){
         for(int i:dials){
@@ -122,15 +131,8 @@ class Engine {
         if(!route.assigned())return;
         const int d=route.part;
         auto recipe=book().recipe(route.index,d);
-        auto& v=voices[d];
-        played[d]=route;playedNote[d]=key;sourceChannel[d]=channel;
-        v.rolling=-1;repeats[d]=0;
-        if(recipe[motion::Repeat]) {
-            repeating[d]=recipe;
-            v.rolling=key;v.channel=channel;v.next=rate*recipe[motion::Period]*.001;v.parity=1;v.velocity=value/127.;
-            repeats[d]=recipe[motion::Repeat]==1?1:-1;
-        }
-        excite(d,recipe,value/127.,recipe[motion::Repeat]!=0);
+        played[d]=route;playedNote[d]=key;
+        beginMotion(d,recipe,value/127.,key,channel,true);
     }
     static float limit(double x) {
         double a=std::abs(x);
@@ -212,7 +214,9 @@ public:
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
         if(uiCommand.exchange(0)==uiStop)resetSound();
         studio.bpm=bpm;studio.prepareAll(rate);
-        if(frames)drafts.drain([&](const motion::Audition& a){voices[a.part].rolling=-1;repeats[a.part]=0;playedNote[a.part]=-1;sourceChannel[a.part]=-1;excite(a.part,a.recipe,a.velocity/127.);});
+        // Audition is a short tap: complete a programmed return, but do not
+        // latch a while-held motion. Channel -1 isolates live MIDI overrides.
+        if(frames)drafts.drain([&](const motion::Audition& a){playedNote[a.part]=-1;beginMotion(a.part,a.recipe,a.velocity/127.,128,-1,false);});
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {

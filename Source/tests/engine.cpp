@@ -103,6 +103,14 @@ void transactions(){
         model.render(channels,4096,static_cast<Event*>(nullptr),0,48000);return audio;
     };
     assert(difference(audition(false),audition(true))==0); // Live channel overrides never leak into draft audition.
+    auto returning=[](bool preview){
+        Engine model;Take audio(16000);float* channels[]={audio.left.data(),audio.right.data()};
+        model.render(channels,1,static_cast<Event*>(nullptr),0,48000);
+        auto midi=hit(0,first+Double,108);
+        if(preview){motion::Audition draft;draft.recipe=motion::factory(Double);model.drafts.push(draft);}
+        model.render(channels,16000,&midi,preview?0:1,48000);return audio;
+    };
+    assert(difference(returning(false),returning(true))==0);
     std::puts("Shared/copy drafts, duplicate rejection, migration, layout copy and isolated audition passed");
 }
 int main(){
