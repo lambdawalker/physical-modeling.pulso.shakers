@@ -15,23 +15,23 @@ void browserLayout(bool catalog) override {
     pm::ui::browser::studio(p,rebuild);pm::ui::browser::recording(p,mic,rebuild,browserVisiblePanel==1);
     pm::ui::browser::execution(panel.keyEditor,panel.book());
     if(rebuild){
-        EM_ASM({Module.semillaCatalog={groups:{Play:[],Body:[],Mix:[]},owners:{},categories:{},choices:{},profiles:[]};});
+        EM_ASM({Module.semillaCatalog=({groups:{Play:[],Body:[],Mix:[]},owners:{},categories:{},choices:{},profiles:[]});});
         for(int d=0;d<2;++d)for(int f=0;f<4;++f){
             int id=d*4+f;const char* group=f<2?"Body":"Mix";
-            EM_ASM({Module.semillaCatalog.owners[$0]={slot:$1};Module.semillaCatalog.categories[$0]=[UTF8ToString($2),"Instrument"];},id,d,group);
+            EM_ASM({Module.semillaCatalog.owners[$0]={slot:$1};Module.semillaCatalog.categories[$0]=([UTF8ToString($2),"Instrument"]);},id,d,group);
             if(d==panel.selected)EM_ASM({Module.semillaCatalog.groups[UTF8ToString($0)].push(String($1));},group,id);
         }
-        for(int id:{int(Hardness),int(Bounce),motion::Friction})EM_ASM({Module.semillaCatalog.groups.Body.push(String($0));Module.semillaCatalog.categories[$0]=["Body","Material","Particles"];},id);
-        EM_ASM({Module.semillaCatalog.groups.Mix.push(String($0));Module.semillaCatalog.categories[$0]=["Mix","Output"];},Master);
+        for(int id:{int(Hardness),int(Bounce),motion::Friction})EM_ASM({Module.semillaCatalog.groups.Body.push(String($0));Module.semillaCatalog.categories[$0]=(["Body","Material","Particles"]);},id);
+        EM_ASM({Module.semillaCatalog.groups.Mix.push(String($0));Module.semillaCatalog.categories[$0]=(["Mix","Output"]);},Master);
         EM_ASM({Module.semillaCatalog.groups.Play.push(String($0),String($1));},panel.selected*4+LevelA,Master);
         for(int i=0;i<int(std::size(profiles));++i)EM_ASM({Module.semillaCatalog.profiles.push({id:$0,name:UTF8ToString($1)});},i,profiles[i].name);
-        for(int f=pm::model::hands;f<=pm::model::rightTouch;++f)if(p.options.exposes(f))EM_ASM({(Module.semillaCatalog.groups.Player||=[]).push(String($0));Module.semillaCatalog.categories[$0]=["Player","Hands","Variation"];},p.options.base+f);
+        for(int f=pm::model::hands;f<=pm::model::rightTouch;++f)if(p.options.exposes(f))EM_ASM({(Module.semillaCatalog.groups.Player||=[]).push(String($0));Module.semillaCatalog.categories[$0]=(["Player","Hands","Variation"]);},p.options.base+f);
         for(int f=0;f<fx::globalCount;++f)EM_ASM({Module.semillaCatalog.categories[$0]=[$1?"Room Space FX Recording":"Shape FX Recording"];},p.global(f),f>=fx::syncNote&&f<=fx::impulse);
-        for(int f=0;f<fx::count;++f)EM_ASM({Module.semillaCatalog.categories[$0]=["Microphones","FX","Recording"];},studioStart+f);
-        for(int f=0;f<fx::localCount;++f)EM_ASM({Module.semillaCatalog.categories[$0]=["Microphones","Recording"];},p.local(mic,f));
+        for(int f=0;f<fx::count;++f)EM_ASM({Module.semillaCatalog.categories[$0]=(["Microphones","FX","Recording"]);},studioStart+f);
+        for(int f=0;f<fx::localCount;++f)EM_ASM({Module.semillaCatalog.categories[$0]=(["Microphones","Recording"]);},p.local(mic,f));
         for(int f=0;f<pm::model::fields;++f)if(p.options.exposes(f))EM_ASM({(Module.semillaCatalog.categories[$0]||=[]).push("Studio","Model","I/O");},p.options.base+f);
     }
-    EM_ASM({Module.semillaLayout={slot:$0,count:2,max:2,profile:$1,profileNote:$2,catalog:Module.semillaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8},work:{factoryKits:[],mode:$9,modeId:$10,positions:[$11,$12]}};},panel.selected,int(panel.values[ModelA+panel.selected]),first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,panel.book().mode(),Executions::first+pm::play::Book::modeId,panel.get(motion::PositionA),panel.get(motion::PositionB));
+    EM_ASM({Module.semillaLayout=({slot:$0,count:2,max:2,profile:$1,profileNote:$2,catalog:Module.semillaCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,key:Module.pulsoExecution,camera:{yaw:$3,pitch:$4,zoom:$5,x:$6,y:$7,focus:!!$8},work:{factoryKits:[],mode:$9,modeId:$10,positions:[$11,$12]}});},panel.selected,int(panel.values[ModelA+panel.selected]),first+panel.padIndex(),panel.pose.yaw,panel.pose.pitch,panel.pose.zoom,panel.pose.pan.x,panel.pose.pan.y,browserFocus,panel.book().mode(),Executions::first+pm::play::Book::modeId,panel.get(motion::PositionA),panel.get(motion::PositionB));
     for(int i=0;i<int(std::size(kits));++i)EM_ASM({Module.semillaLayout.work.factoryKits.push({id:$0,label:UTF8ToString($1)});},i,kits[i].name);
     EM_ASM({Module.onLayout(Module.semillaLayout);});
 }

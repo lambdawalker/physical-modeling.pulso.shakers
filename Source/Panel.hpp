@@ -84,7 +84,7 @@ class Panel:public pm::ui::PairPiano {
     bool held[128]{},releaseKey[128]{};
     int initialY=0, initialX=0;
     pm::ui::Turn turn;
-    int pressed=-1, padRoll=-1;
+    int pressed=-1, padRoll=-1, pianoHold=-1;
     Clock::time_point pianoStart{};
     float startYaw=0,startPitch=0;
     bool rotating=false;
@@ -269,7 +269,7 @@ public:
         if(padRoll>=0)send(keyOff+padRoll);
         for(bool& k:held) k=false;
         input.cancel();
-        keyEditor.drag=-1;cancelPiano();drag=pressed=padRoll=menu=hover=-1;
+        keyEditor.drag=-1;cancelPiano();drag=pressed=padRoll=pianoHold=menu=hover=-1;
         rotating=false;dirty=true;
     }
     int surface(int x,int y) const {
@@ -402,7 +402,7 @@ public:
         }
         if(stepStroke(x,y))return -1;
         if(beginPiano(x,y)){
-            pianoStart=Clock::now();
+            pianoStart=Clock::now();pianoHold=pianoNote;
             return -1;
         }
         int n=pm::ui::dockName.contains(x,y)?padIndex():surface(x,y);
@@ -412,7 +412,10 @@ public:
         return first+n;
     }
     int hold(Clock::time_point now) {
-        if(!scrolling&&pianoNote>=0&&!sustained(pianoNote)&&now-pianoStart>std::chrono::milliseconds(600)){keyEditor.choose(pianoNote,selected);pianoNote=-1;dirty=true;return -1;}
+        if(!scrolling&&pianoHold>=0&&now-pianoStart>std::chrono::milliseconds(600)){
+            keyEditor.choose(pianoHold,selected);pianoNote=pianoHold=-1;dirty=true;
+            int off=padRoll>=0?keyOff+padRoll:-1;padRoll=-1;return off;
+        }
         if(!scrolling && sustained(pianoNote) && padRoll<0 &&
            now-pianoStart>std::chrono::milliseconds(105)) {
             padRoll=pianoNote;
@@ -422,7 +425,7 @@ public:
         return -1;
     }
     int up(int x,int y) {
-        keyEditor.drag=-1;
+        pianoHold=-1;keyEditor.drag=-1;
         int note=endPiano(x,y);
         if (rotating && pressed>=0 && std::abs(x-initialX)+std::abs(y-initialY)<=4)
             note=first+pressed;

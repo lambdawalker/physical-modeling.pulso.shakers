@@ -61,7 +61,17 @@ int main(int argc,char** argv) {
     p.keyEditor.choose(36,0);p.keyEditor.ensure(p.book());
     p.keyEditor.draft.edit(motion::Duration,300);p.type(27,write);
     assert(!p.keyEditor.open()&&p.book().recipe(8)[motion::Duration]==42);
-    // Long press on a single key opens a draft without playing or saving it.
+    // Long press opens single and sustained motion keys; any sounding repeat is released.
+    for(int note:{36,first+Roll}){
+        auto key=p.keyboard().keys[note].rect;int x=key.cx(),y=key.y+key.h-5;
+        assert(p.down(x,y,false,write)==-1);
+        auto now=Clock::now();int start=p.hold(now+std::chrono::milliseconds(150));
+        assert(start==(note==first+Roll?note:-1));
+        int off=p.hold(now+std::chrono::milliseconds(650));
+        assert(off==(note==first+Roll?keyOff+note:-1));
+        assert(p.keyEditor.open()&&p.keyEditor.note==note);
+        assert(p.up(x,y)==-1);p.keyEditor.cancel();
+    }
     for(Canvas view:{Canvas{840,600},Canvas{1120,800},Canvas{2240,1600}}){Draw(output,p,view);assert(!output.screen.data.empty());}
     std::puts("Native controls, software rendering, profile conditions, draft/copy/save/cancel passed");
 }
