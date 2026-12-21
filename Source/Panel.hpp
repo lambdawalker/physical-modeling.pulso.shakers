@@ -101,10 +101,6 @@ public:
 
     Scene scene;
     Patch values=defaults;
-    int quick(int j) const{
-        const int controls[]={Hardness,Bounce,FillA+4*selected};
-        return controls[j-1];
-    }
     bool keyLit(int n)const{
         auto now=Clock::now();for(int d=0;d<2;++d)if(get(motion::NoteA+d)==n+1&&flashes[d].intensity(now)>0)return true;
         return false;
@@ -317,11 +313,6 @@ public:
         input.cancel();
         if(keyEditor.open()){keyEditor.down(x,y,right,input,book(),write);return -1;}
         if(menu<0){
-            if(int midi=keyboard().configAt(x,y);midi>=0){
-                keyEditor.choose(midi,action(midi)<0?selected:action(midi)/strokes);
-
-                return -1;
-            }
             if(keyEditor.down(x,y,right,input,book(),write))return -1;
         }
         if(panic.contains(x,y)){menu=-1;return uiStop;}
@@ -370,11 +361,6 @@ public:
             if(right)stroke[selected]=0;
             else{drag=-2;turn={y,float(stroke[selected])};}
             return -1;
-        }
-        for(int j=1;j<4;++j){
-            int i=quick(j),var=depthId(i);
-            if(var<0)continue;
-            if(playPress(x,y,right,input,turn,drag,j,i,get(i),defaults[i],units(i),var,get(var),write))return -1;
         }
         if(control(Travel).contains(x,y)){
             auto dial=control(Travel);if(dial.start(input,motion::Friction,x,y,{"%"}))return -1;

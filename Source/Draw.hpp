@@ -234,7 +234,7 @@ class Draw {
             }
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
         } else {
-            const char* hint="Click to shake    ·    Hold U or J to roll";
+            const char* hint="Click to shake    ·    Ctrl-click or hold a key to edit";
             text(viewport.cx(),449,hint,15,ink,1,true);
         }
         text(viewport.cx(),482,pose.threeD ? "MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom"
@@ -302,14 +302,16 @@ class Draw {
         char label[25];panel.keyName(first+current,label);
         char shortName[16];std::snprintf(shortName,sizeof shortName,"%.14s",label);
         panel.heading(g,parts[panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
-        const char* labels[]={"Hard","Bounce","Fill"};
-        for(int j=1;j<4;++j){
-            int i=panel.quick(j),var=depthId(i);
-            if(var<0)continue;
-            panel.playControl(g,panel.input,j,labels[j-1],i,panel.get(i),specs[i].lo,specs[i].hi,
-                              units(i),var,panel.get(var));
-        }
-        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected);
+        const auto route=panel.book().route(first+current);
+        if(route.assigned()){
+            const auto recipe=panel.book().recipe(route.index,route.part);char summary[40];
+            std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[motion::Travel]);text(110,706,summary,13,muted);
+            std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[motion::Duration]);text(110,732,summary,13,muted);
+            if(recipe[motion::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[motion::Velocity]);
+            else std::snprintf(summary,sizeof summary,"From MIDI");
+            text(110,758,summary,13,muted);
+        }else text(110,732,route.silent()?"Silent key":"Unassigned key",13,muted);
+        panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
 public:
 #ifdef SEMILLA_PORTABLE_UI
