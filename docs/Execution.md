@@ -41,6 +41,8 @@ The shared microphone pair is drawn at the DSP capsule coordinates, with distanc
 
 Semilla has no native sequencer; no synthetic sequencer UI is added. The standalone stores its execution bank atomically in `execution-v2.txt`, with full validation and fallback to the old `execution-v1.txt`. Plugin hosts and WAM serialize the append-only bank. HTML shares the outer preset save/load workflow. Scene orbit, pan, zoom and portrait/landscape memory use the Common shell.
 
+The HTML hand cards use the current native shell names and short codes, including changes from automation and pair presets. The pair remains fixed at two hands. The scene's Vibration toggle reflects the native Motion state; no separate rendered-hands or strike-surface control is exposed. The scene and control panels share a height. Drag the dividers, or focus them and use the arrow keys, to resize the workspace. Width, height and scene collapse persist across renderer changes; Expand 3D view restores the scene without changing the execution bank.
+
 ## Compatibility
 
 All existing parameter IDs, routing words, legacy execution fields and Common model IDs stay reserved. Canonical fields are appended after the released model bank and use value-plus-one storage. A zero word means unauthored. Authored legacy Gesture, X/SpreadX and Pressure/PressureSpread translate into motion recipe inputs until the canonical profile is saved. Legacy Y and Release no longer override shared hardness or restitution. After materialization, legacy data cannot replace the canonical recipe.
