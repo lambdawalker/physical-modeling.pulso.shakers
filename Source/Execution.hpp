@@ -96,7 +96,7 @@ struct Book:pm::play::Book {
     static constexpr int layoutCount(){return 13;}
     pm::execution::Schema schema(int)const{
         static constexpr const char* groups[]={"Motion","Grip","Velocity","Repetition"};
-        return {specs,Fields,groups,4,{},-1,"The moving hand drives grain collisions. Shell, fill and material remain shared."};
+        return {specs,Fields,groups,4,{},-1,"The moving hand drives grain collisions. Shell, fill and material remain shared.",true};
     }
     pm::execution::Preview preview(const Recipe& q)const{
         auto path=HandPath::trajectory(q[Direction]!=0,q[Travel]*.01,q[Duration],q[Brake]*.01,q[Fixed]?q[Velocity]/127.:108./127.);

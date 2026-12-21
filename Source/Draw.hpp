@@ -165,6 +165,16 @@ class Draw {
             disc(u,v,1.8,i%3?ink:accents[d],p.alpha);
         }
     }
+    void executionScene() {
+        panel.keyEditor.project(g,viewport,panel.book(),[&](auto& guide,int){panel.scene.execution(guide);});
+    }
+    void prepareScene() {
+        if(panel.keyEditor.open()&&panel.keyEditor.sceneEdit){
+            panel.selected=panel.keyEditor.selection(panel.book()).part;
+            if(!panel.pose.threeD){panel.pose.threeD=true;panel.cameraChanged();}
+        }
+        panel.animate(now);
+    }
     void stage() {
         g.frame({16,74,628,436},well,12);
         const auto& pose=panel.pose;
@@ -183,7 +193,6 @@ class Draw {
             bool on=i==0?pose.threeD:i==1 && pose.motion;
             g.button(r,names[i],on);
         }
-        panel.animate(now);
         if(pose.threeD) {
             for(int i=-13;i<=13;++i) for(int j=-5;j<=5;++j)
                 disc(viewport.cx()+21*i,viewport.cy()+21*j,.92,edge,.54);
@@ -200,6 +209,7 @@ class Draw {
                 }
             }
             panel.scene.paint(c);
+            executionScene();
             for(int d=0;d<2;++d)if(panel.previews[d].alpha>0){
                 double x,y,r;
                 if(panel.scene.body(d,x,y,r))grains(d,x,y,r);
@@ -316,7 +326,7 @@ class Draw {
 public:
 #ifdef SEMILLA_PORTABLE_UI
     Draw(Portable& context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
-        if(pm::ui::browser::sceneOnly){panel.animate(now);panel.scene.paint(c);panel.dirty=true;return;}
+        if(pm::ui::browser::sceneOnly){prepareScene();panel.scene.paint(c);executionScene();panel.dirty=true;return;}
         c.begin(view,bg);
 #else
     Draw(cairo_t* context, Panel& p, Canvas view, bool multi=false):c(context),panel(p) {
@@ -325,6 +335,7 @@ public:
         cairo_translate(c,view.x(),view.y()); cairo_scale(c,view.scale(),view.scale());
         cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
 #endif
+        prepareScene();
         int i=panel.preset();
         pm::ui::brand(g,"SEMILLA",i<0?"Custom":kits[i].name);
         text(391,38,multi?"MULTI":"PAIR",13,theme::sand,1,true);

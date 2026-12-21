@@ -53,6 +53,26 @@ const server=http.createServer((req,res)=>{
   const before=await saved();await open(36);assert.equal(await field('Travel').inputValue(),'50');assert.equal(await dialog.locator('.velocity-source').inputValue(),'0');
   await change('Travel',81);await dialog.locator('.part').selectOption('1');assert.equal(await field('Travel').inputValue(),'81');await dialog.locator('.part').selectOption('0');
   assert.deepEqual(await saved(),before);await page.evaluate(()=>window.audioProbe.peak=0);await dialog.locator('.audition').click();await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),before);
+  // The native depth guide auditions this draft, including a changed hand,
+  // without adding a fictional hit-position map to continuous shaker motion.
+  const live=async symbol=>page.evaluate(async symbol=>{const m=await window.testNode.editorRequest('presentation'),v=await window.testNode.getParameterValues(false),id=Object.keys(m).find(id=>m[id].symbol===symbol);return Number(v[id]?.value);},symbol);
+  const scenePoint=async(x,y)=>{const r=await page.locator('.stage-canvas canvas').boundingBox();return{x:r.x+(x-28)/604*r.width,y:r.y+(y-166)/240*r.height};};
+  for(const hand of [0,1]){
+   await dialog.locator('.part').selectOption(String(hand));await change('Travel',hand?73:81);
+   assert.equal(await dialog.locator('.surface-physical').isVisible(),false);assert.equal(await dialog.locator('.surface-selectors [data-surface]').count(),0);
+   await dialog.getByRole('button',{name:'Play on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.waitForTimeout(150);
+   const hit=hand?'b_hit':'a_hit',trace=hand?'b_path':'a_path',beforeHit=await live(hit),point=await scenePoint(hand?444:216,283);
+   await page.evaluate(()=>window.audioProbe.peak=0);await page.mouse.click(point.x,point.y);
+   await page.waitForFunction(async({symbol,before})=>{const m=await window.testNode.editorRequest('presentation'),v=await window.testNode.getParameterValues(false),id=Object.keys(m).find(id=>m[id].symbol===symbol);return Number(v[id]?.value)!==before;},{symbol:hit,before:beforeHit});
+   const travel=((((await live(trace))-1)>>7)&127)*100/127;assert(Math.abs(travel-(hand?73:81))<1,'Scene plays the current draft travel');
+   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),before);
+   // Camera gestures go through the native handler and never play another note.
+   const played=await live(hit);await page.mouse.move(point.x,point.y);await page.mouse.down({button:'middle'});await page.mouse.move(point.x+20,point.y+12);await page.mouse.up({button:'middle'});
+   await page.keyboard.down('Shift');await page.mouse.down({button:'middle'});await page.mouse.move(point.x+30,point.y+20);await page.mouse.up({button:'middle'});await page.keyboard.up('Shift');
+   await page.mouse.wheel(0,-100);await page.waitForTimeout(100);assert.equal(await live(hit),played);assert.deepEqual(await saved(),before);
+   await shot('scene-hand-'+hand);await page.getByRole('button',{name:'Reset camera',exact:true}).click();
+   await page.getByRole('button',{name:'Return to profile editor',exact:true}).click();await dialog.waitFor({state:'visible'});assert.equal(await field('Travel').inputValue(),hand?'73':'81');
+  }
   await dialog.locator('footer .cancel').click();await open(36);assert.equal(await field('Travel').inputValue(),'50');
   await change('Duration',89);await dialog.locator('.save').click();await dialog.waitFor({state:'hidden'});await open(44);assert.equal(await field('Duration').inputValue(),'89');await dialog.locator('footer .cancel').click();
   await open(36);await dialog.locator('.profile-mode').click();await dialog.locator('.name').fill('Short return');await dialog.locator('.layout-mode').click();await dialog.locator('.layout-name').fill('Practice');
@@ -66,7 +86,7 @@ const server=http.createServer((req,res)=>{
   const recalled=await saved();await page.evaluate(async()=>{const state=await window.testNode.getState();await window.testNode.setState(state);});assert.deepEqual(await saved(),recalled);
   for(const query of ['Travel','Grip','Humanize','Roll rate','Inertia','Left brake','Execution storage']){await search.fill(query);const titles=await page.locator('.knobs .knob-title').allTextContents();assert(!titles.some(t=>t===query||t.startsWith('Execution storage')),query);}
   await search.fill('');
-  await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);
+  await page.locator('.camera-controls summary').click();await page.getByRole('button',{name:'Orbit right',exact:true}).click();await page.getByRole('button',{name:'Zoom in',exact:true}).click();await page.waitForTimeout(300);
   const landscape=await page.evaluate(()=>JSON.parse(localStorage.getItem('semilla-camera-v1')).landscape);assert(landscape&&Number.isFinite(landscape.yaw));
   await open(36);await page.setViewportSize({width:390,height:844});await page.waitForFunction(oldZoom=>{const p=JSON.parse(localStorage.getItem('semilla-camera-v1'))?.portrait;return p?.focus&&p.zoom>oldZoom;},landscape.zoom);assert((await dialog.boundingBox()).width<=390);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot('phone');await dialog.locator('footer .cancel').click();
   const button=page.locator('.piano button[data-midi="36"]');await button.scrollIntoViewIfNeeded();const box=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height*.8}]});await page.waitForTimeout(650);await dialog.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await dialog.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
