@@ -64,7 +64,8 @@ const server=http.createServer((req,res)=>{
    assert.equal(await dialog.locator('.surface-physical').isVisible(),false);assert.equal(await dialog.locator('.surface-selectors [data-surface]').count(),0);
    await dialog.getByRole('button',{name:'Play on 3D instrument',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.waitForTimeout(150);
    const hit=hand?'b_hit':'a_hit',trace=hand?'b_path':'a_path',beforeHit=await live(hit),point=await scenePoint(hand?444:216,283);
-   await page.evaluate(()=>window.audioProbe.peak=0);await page.mouse.click(point.x,point.y);
+   const auditionCount=await page.evaluate(()=>{window.audioProbe.peak=0;return window.sceneAuditions.length;});await page.mouse.click(point.x,point.y);
+   await page.waitForFunction(count=>window.sceneAuditions.length>count,auditionCount);
    await page.waitForFunction(async({symbol,before})=>{const m=await window.testNode.editorRequest('presentation'),v=await window.testNode.editorRequest('snapshot'),id=Object.keys(m).find(id=>m[id].symbol===symbol);return Number.isFinite(v[id])&&Number(v[id])!==before;},{symbol:hit,before:beforeHit});
    const played=await page.evaluate(()=>window.sceneAuditions.at(-1));assert.equal(played[0],hand);assert.equal(played[3],hand?73:81,'Native callback sends the current draft travel');
    const travel=((((await live(trace))-1)>>7)&127)*100/127;assert(Math.abs(travel-(hand?73:81))<1,'DSP motion trace matches the current draft travel');
