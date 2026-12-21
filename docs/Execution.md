@@ -24,7 +24,11 @@ Ctrl-click any key, use the Execution button, or hold a key on touch. Native and
 
 Edits stay in a draft until Save. Audition sends a bounded snapshot through the audio queue without writing host parameters or inheriting live MIDI displacement/grip overrides. It acts as a short tap: a programmed return completes, while a while-held recipe plays its initial motion. Save shared updates every assignment of that profile; the affected-assignment list includes all layouts. Copy allocates an unused user slot and changes only the edited key. New layout copies all resolved assignments. Duplicate names, invalid destinations and full banks fail before writes. Cancel, Escape and closing discard the draft.
 
+Play on 3D instrument opens the scene while keeping the current motion draft. Clicking a visible region of the assigned shaker auditions that draft; the other shaker and microphone hardware do not trigger it. Middle-drag orbits, Shift-middle-drag pans, and scrolling zooms. Return to profile editor preserves every draft field. Shakers expose no strike-position coordinates, surface selectors or surface-shape toggle.
+
 The graph is sampled from the same C++ HandPath velocity function used by DSP. It has time and signed velocity axes; there is no conga impact surface. Scene feedback receives the actual motion duration, direction, velocity, trace and current position. The preview replays the same grain integrator at a slowed rate for readability.
+
+The shared microphone pair is drawn at the DSP capsule coordinates, with distance measured in centimetres beyond the pair's envelope. Azimuth, elevation, angle and face-away orientation match the acoustic model. The zero-elevation default is unchanged; the drawing no longer compresses the distance control. This correction affects rendering only, with no audio or saved-state change.
 
 | Native workflow | HTML location |
 | --- | --- |
@@ -49,4 +53,4 @@ Old sessions retain identities and compatible authored data, but **audio is inte
 
 `bash scripts/test.sh` runs retained-control response, retired-control inertness, measured-shell coverage, trajectory integration, shared/copy transactions, migration, audition isolation, native software rendering, host bus and sample-rate/block invariance checks. The Common reusable workflow builds native/Wasm and compares audio, then runs real Chromium desktop/mobile coverage including `web/test-layout.cjs`.
 
-The product browser test verifies native panels and Inspect graphs, isolated edits/audition, shared/copy saves, layout copying, rejected duplicate names, fixed/MIDI velocity, sampled motion graphs, hidden search fields, WAM state recall, portrait layout, touch hold and renderer switches. Listening and target-device latency review remain separate release work.
+The product browser test verifies native panels and Inspect graphs, isolated edits/audition and native-depth 3D draft playback for both hands, camera gestures, shared/copy saves, layout copying, rejected duplicate names, fixed/MIDI velocity, sampled motion graphs, hidden search fields, WAM state recall, portrait layout, touch hold and renderer switches. Listening and target-device latency review remain separate release work.

@@ -10,6 +10,7 @@ void browserWrite(int id,float value){
 }
 void browserLayout(bool catalog) override {
     namespace fx=pm::dsp::studio;
+    if(panel.keyEditor.open()&&panel.keyEditor.sceneEdit)panel.selected=panel.keyEditor.selection(panel.book()).part;
     auto& p=panel.studioPanel;const auto mic=panel.micStrip();
     bool rebuild=catalog||browserCatalogSlot!=panel.selected;browserCatalogSlot=panel.selected;
     pm::ui::browser::studio(p,rebuild);pm::ui::browser::recording(p,mic,rebuild,browserVisiblePanel==1);

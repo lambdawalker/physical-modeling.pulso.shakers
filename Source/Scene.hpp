@@ -3,6 +3,7 @@
 #include "Art.hpp"
 #include <pm/ui/geometry.hpp>
 #include <pm/ui/triangles.hpp>
+#include <pm/ui/execution_surface.hpp>
 #ifndef SEMILLA_PORTABLE_UI
 #include <cairo/cairo.h>
 #endif
@@ -75,6 +76,15 @@ class Scene {
         dirty=false;
     }
 public:
+    // Every visible playable region auditions the selected hand's motion draft.
+    // Non-playing hardware and the other hand still write depth and occlude it.
+    // Shaker motion has no impact coordinates: the point only marks eligibility.
+    void execution(pm::ui::ExecutionSurface& guide) const {
+        guide.raster(mesh.triangles,mesh.triangles.size(),[&](pm::ui::Hit hit)->pm::ui::ExecutionSurface::Point {
+            int region=mesh.articulation(hit.first);
+            return region>=0&&region/strokes==guide.part?pm::ui::ExecutionSurface::Point{64,64,0}:pm::ui::ExecutionSurface::Point{};
+        });
+    }
     // Project the cutaway into the moving body. Use the actual mesh and
     // the same region IDs as picking, including after orbit and zoom.
     bool body(int hand,double& x,double& y,double& radius) const {
