@@ -2,6 +2,11 @@
 #include "DistrhoUI.hpp"
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "Draw.hpp"
+#include <sstream>
+#ifdef PULSO_BROWSER_UI
+#include "studio-panels.hpp"
+#include "execution-editor.hpp"
+#endif
 
 START_NAMESPACE_DISTRHO
 using namespace semilla;
@@ -15,7 +20,7 @@ class Editor final : public UI {
         editing=-1;
     }
     void write(int i,float v) {
-        v=clean(i,v);
+        v=i>=motion::first?motion::clean(i,v):clean(i,v);
         if (panel.get(i)==v) return;
         if (editing!=i) {
             finish(); editParameter(i,true); editing=i;
@@ -24,13 +29,22 @@ class Editor final : public UI {
         setParameterValue(i,v);
         if (panel.drag<0) finish();
     }
+    void flushExecution(){
+        if(!panel.keyEditor.audition)return;
+        panel.keyEditor.audition=false;panel.keyEditor.ensure(panel.book());
+        const auto& d=panel.keyEditor.draft;
+        std::ostringstream out;out<<d.part<<" "<<108;
+        for(int f=0;f<motion::Fields;++f)out<<" "<<d.recipe[f];
+        setState("executionPreview",out.str().c_str());
+    }
     bool play(int note) {
         if (note<0) return false;
         if(note==uiStop){setState("stopPlayback","1");return true;}
         if(note>=keyOff) sendNote(0,note-keyOff,0);
         else {
             sendNote(0,note,108);
-            if(!panel.sustained(note)) sendNote(0,note,0);
+            if(!panel.sustained(note)||panel.tapRelease==note) sendNote(0,note,0);
+            panel.tapRelease=-1;
         }
         return true;
     }
@@ -70,6 +84,7 @@ class Editor final : public UI {
                [this](int i,float v){writeStudio(i,v);})){
             panel.cameraChanged();repaint();return true;
         }
+        if(e.press&&panel.keyEditor.open()){panel.type(e.key,[this](int i,float v){write(i,v);});flushExecution();repaint();return true;}
         if (e.press && (e.mod&(kModifierAlt|kModifierControl|kModifierSuper))) return false;
         if(panel.input.active()&&e.press){
             panel.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
@@ -79,7 +94,9 @@ class Editor final : public UI {
         return play(panel.letter(e.key,e.press));
     }
     bool onMouse(const MouseEvent& e) override {
+        pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());
+        if(e.press&&!panel.keyEditor.open()&&(e.mod&kModifierControl)&&pm::ui::Piano::area.contains(x,y)){panel.keyEditor.choose(panel.noteAt(x,y),panel.selected);panel.input.cancel();repaint();return true;}
         if(panel.studioPanel.mouse(panel.micStrip(),panel.stripVisible(),panel.pose.threeD,x,y,e.press,
                            e.button==kMouseButtonMiddle,e.mod&kModifierShift,e.mod&kModifierControl,
                            [this](int i,float v){writeStudio(i,v);})){
@@ -90,7 +107,7 @@ class Editor final : public UI {
         finish();
         if (e.press) play(panel.down(x,y,e.button==kMouseButtonRight,[this](int i,float v){write(i,v);}));
         else play(panel.up(x,y));
-        repaint();
+        flushExecution();repaint();
         return true;
     }
     bool onMotion(const MotionEvent& e) override {
@@ -103,6 +120,7 @@ class Editor final : public UI {
         return panel.drag!=-1 || panel.scrolling || panel.movingCamera();
     }
     bool onScroll(const ScrollEvent& e) override {
+        if(panel.keyEditor.scroll(view().localX(e.pos.getX()),view().localY(e.pos.getY()),e.delta.getY()+e.delta.getX(),e.mod&kModifierControl,e.mod&kModifierShift,panel.book())){repaint();return true;}
         return panel.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),
                            e.delta.getY()+e.delta.getX());
     }
@@ -137,6 +155,10 @@ class Editor final : public UI {
     }
 #endif
 public:
+#ifdef PULSO_BROWSER_UI
+#include "cc-adapter.inc"
+#include "BrowserPanels.inc"
+#endif
     Editor():UI(Canvas::width,Canvas::height) {
         panel.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;
         static_assert(DISTRHO_UI_DEFAULT_WIDTH==Canvas::width && DISTRHO_UI_DEFAULT_HEIGHT==Canvas::height);

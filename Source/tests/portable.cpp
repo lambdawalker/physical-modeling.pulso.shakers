@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #define SEMILLA_PORTABLE_UI
+#define PULSO_BROWSER_UI
 #include "Draw.hpp"
 #include "Engine.hpp"
 #include <cassert>
@@ -7,6 +8,64 @@
 #include <string>
 using namespace semilla;
 int main(int argc,char** argv) {
+    // Software/Cairo use premultiplied overlays and match WebGL source-over.
+    constexpr unsigned backdrop=0xff10161a,foreground=0xfffbb168;
+    unsigned pixel=0;
+    double expected[3]={double(backdrop&255),double((backdrop>>8)&255),double((backdrop>>16)&255)};
+    for(int layer=0;layer<2;++layer){
+        pixel=scenePattern(pixel,foreground);assert((pixel>>24)<255);
+        auto composed=sceneOver(pixel,backdrop);
+        for(int c=0;c<3;++c){
+            int shift=8*c;expected[c]=((foreground>>shift)&255)*(48./255)+expected[c]*(207./255);
+            assert(((pixel>>shift)&255)<=(pixel>>24));
+            assert(std::abs(double((composed>>shift)&255)-expected[c])<3);
+        }
+    }
+    assert(sceneOver(0,backdrop)==backdrop&&sceneOver(foreground,backdrop)==foreground);
+    // The shared pair microphone uses the DSP's centimetre envelope. Shell
+    // drawings are approximate, but capsule distance and orientation are exact.
+    {
+        Panel mic;
+        namespace fx=pm::dsp::studio;
+        auto verify=[&] {
+            const auto recording=mic.studioPanel.values;
+            const auto primary=mic.studioPanel.pair();
+            mic.cameraChanged();
+            for(int b=0;b<2;++b){
+                const auto placement=recording.place(0,b);
+                const auto& proxy=mic.pose.pickup[b];
+                const bool active=placement.type()!=0||(!b&&mic.studioPanel.options.enabled(pm::model::sources));
+                assert(proxy.active==active);
+                if(!active)continue;
+                const auto& s=recording.slot[0];
+                pm::acoustic::Capsule capsule(placement,b?s[fx::angleB]:primary.angle);
+                for(int hand=0;hand<2;++hand){
+                    const auto scene=pm::acoustic::shaker(hand,false,.5);
+                    const double cm=b?s[fx::cmB]:primary.distance;
+                    const auto point=capsule.radial*((capsule.surface(scene.half)+cm)*10);
+                    assert(std::abs(proxy.position.x-point.x)<.0002&&std::abs(proxy.position.y-point.y)<.0002&&std::abs(proxy.position.z-point.z)<.0002);
+                }
+                assert(std::abs(proxy.axis.x-capsule.back.x)<1e-6&&std::abs(proxy.axis.y-capsule.back.y)<1e-6&&std::abs(proxy.axis.z-capsule.back.z)<1e-6);
+                assert(std::abs(proxy.across.x-capsule.across.x)<1e-6&&std::abs(proxy.across.y-capsule.across.y)<1e-6&&std::abs(proxy.across.z-capsule.across.z)<1e-6);
+                assert(proxy.pattern==std::max(1,placement.type()));
+            }
+            for(int i=0;i<int(fx::count+fx::extension(2));++i)
+                assert(recording.get(i)==mic.studioPanel.values.get(i));
+        };
+        verify();
+        assert(mic.pose.pickup[0].position.y==0&&std::abs(mic.pose.pickup[0].position.z-300)<1e-5);
+        mic.studioPanel.options.v[pm::model::sources]=0;verify();
+        assert(!mic.pose.pickup[0].active&&!mic.pose.pickup[1].active);
+        auto& s=mic.studioPanel.values.slot[0];
+        s[fx::polarB]=3;verify();assert(!mic.pose.pickup[0].active&&mic.pose.pickup[1].active);
+        s[fx::polarA]=2;
+        for(float cm:{4.f,24.f,120.f}){
+            mic.studioPanel.values.set(fx::distance,cm);
+            s[fx::cmB]=cm;s[fx::azA]=-47;s[fx::elA]=65;s[fx::backA]=1;
+            s[fx::azB]=83;s[fx::elB]=-35;s[fx::angleB]=72;
+            verify();
+        }
+    }
     Portable output;
     Panel p;
     auto write=[&](int i,float v){ p.feedback(i,v); };
@@ -40,118 +99,106 @@ int main(int argc,char** argv) {
         Draw(output,p,{1120,800});
         assert(int(p.values[ModelA])==i && p.surface(216,283)/8==0 && p.surface(444,283)/8==1);
     }
-    for(int i=0;i<6;++i) {
-        click(pm::ui::profileName); assert(p.menu==2);
-        click(kit(int(std::find(order,order+6,i)-order))); Draw(output,p,{1120,800});
-        assert(p.values[ModelA]==kits[i].left && p.values[ModelB]==kits[i].right);
-        save(kits[i].name);
+    // Scene audition follows the actual mesh/depth for either hand and every shell.
+    // It uses the isolated motion recipe without creating a hit-position field.
+    const auto sceneBank=p.canonical;
+    for(int model=0;model<16;++model)for(int hand=0;hand<2;++hand){
+        p.feedback(ModelA+hand,model);
+        p.keyEditor.choose(first+hand*strokes,hand);p.keyEditor.ensure(p.book());
+        auto schema=p.book().schema(hand);assert(schema.sceneAudition&&!schema.hasPosition());
+        p.keyEditor.draft.edit(motion::Travel,77);
+        p.keyEditor.draft.edit(motion::Direction,1);
+        p.keyEditor.sceneEdit=true;p.pose.threeD=false;
+        p.pose.yaw=model%3*.33f;p.pose.pitch=.14f+(model%2)*.2f;
+        p.pose.pan.x=hand?12:-12;p.pose.pan.y=4;p.pose.zoom=.9f;
+        Draw(output,p,{1120,800});assert(p.pose.threeD&&p.selected==hand);
+        auto& guide=p.keyEditor.guide;assert(guide.part==hand);
+        int hitX=-1,hitY=-1,missX=-1,missY=-1,count=0;
+        for(int y=viewport.y;y<viewport.y+viewport.h;y+=3)for(int x=viewport.x;x<viewport.x+viewport.w;x+=3){
+            auto hit=guide.at(x,y);
+            if(hit.face>=0){hitX=x;hitY=y;++count;}
+            else {missX=x;missY=y;}
+        }
+        assert(count>40&&hitX>=0&&missX>=0);
+        art::Mesh reference;reference.build(p.pose);
+        for(int y=viewport.y+10;y<viewport.y+viewport.h;y+=29)for(int x=viewport.x+10;x<viewport.x+viewport.w;x+=29){
+            const int region=pm::ui::pick(reference,float(x+.5-viewport.cx()),float(viewport.cy()-y-.5));
+            assert((guide.at(x,y).face>=0)==(region>=0&&region/strokes==hand));
+        }
+        const auto recipe=p.keyEditor.draft.recipe;
+        const bool dirty=p.keyEditor.draft.dirty;
+        assert(p.down(hitX,hitY,false,write)==-1&&p.keyEditor.audition);
+        assert(p.keyEditor.drag==-1&&p.up(hitX,hitY)==-1);
+        p.keyEditor.audition=false;
+        p.down(missX,missY,false,write);p.up(missX,missY);assert(!p.keyEditor.audition);
+        assert(std::equal(std::begin(recipe.v),std::end(recipe.v),std::begin(p.keyEditor.draft.recipe.v))&&p.keyEditor.draft.dirty==dirty);
+        assert(p.canonical==sceneBank);
+        if(model==0&&hand==0){
+            save("ExecutionScene");
+            // The native adapters route middle gestures before the draft handler.
+            auto camera=[&](bool shift,bool ctrl){
+                auto oldPose=p.pose;
+                assert(p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,300,260,true,true,shift,ctrl,write));
+                assert(p.studioPanel.move(p.pose,320,280,write));p.cameraChanged();
+                assert(p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,320,280,false,true,shift,ctrl,write));
+                if(ctrl)assert(p.pose.zoom!=oldPose.zoom);
+                else if(shift)assert(p.pose.pan.x!=oldPose.pan.x&&p.pose.pan.y!=oldPose.pan.y);
+                else assert(p.pose.yaw!=oldPose.yaw&&p.pose.pitch!=oldPose.pitch);
+                assert(!p.keyEditor.audition&&std::equal(std::begin(recipe.v),std::end(recipe.v),std::begin(p.keyEditor.draft.recipe.v))&&p.canonical==sceneBank);
+            };
+            camera(false,false);camera(true,false);camera(false,true);
+            float zoom=p.pose.zoom;assert(!p.keyEditor.scroll(300,260,1,false,false,p.book()));
+            assert(p.wheel(300,260,1)&&p.pose.zoom!=zoom&&!p.keyEditor.audition);
+            // HTML captures this same mesh, and must rebuild the same hit guide.
+            const auto pixels=output.screen.data;
+            p.keyEditor.guide.clear();pm::ui::browser::sceneOnly=true;
+            Draw(output,p,{1120,800});pm::ui::browser::sceneOnly=false;
+            assert(p.keyEditor.guide.part==hand&&!p.keyEditor.guide.pixels.empty());
+            assert(!pm::ui::browser::vertices.empty()&&output.screen.data==pixels);
+        }
+        p.keyEditor.cancel();
     }
-    auto type=[&](Rect r,const char* value){
-        click(r);assert(p.input.active());
-        while(*value)p.type(*value++,write);
-        p.type(13,write);assert(!p.input.active());
-    };
-    auto before=p.get(Grip);
-    type(pm::ui::dockDial(3,true).value,"33");
-    assert(p.get(depthId(Grip))==33&&p.get(Grip)==before);
-    type(pm::ui::dockDial(3,true).value,"0");
-    assert(p.get(depthId(Grip))==0);
-    type(control(PanB).value,"-27");assert(p.values[PanB]==-27);
-    type(control(Division).value,"1/16 t"); assert(p.values[Division]==3);
-    type(control(Division).value,"16"); assert(p.values[Division]==2);
-    type(control(Variation).value,"25");
-    type(control(Grip).value,"62");
-    type(control(Grip,true).value,"25");
-    assert(p.get(depthId(Grip))==25);
-    type(control(Grip,true).value,"0");
-    assert(p.get(depthId(Grip))==0);
-    type(control(PanA).cc,"20");
-    assert(controller(p.routes,PanA)==20&&controller(p.routes,Travel)<0);
-    click(control(PanA).cc);p.type(127,write);
-    assert(controller(p.routes,Travel)==20&&controller(p.routes,PanA)<0);
-    click(strip.cell(0));
-    click(pm::ui::dockArrow(1));
-    assert(down(pm::ui::dockName)==first+Pull);
-    p.up(0,0);
-    click(views[1]);assert(!p.pose.motion);
-    click(views[0]);assert(!p.pose.threeD);
-    Draw(output,p,{1120,800},true); save("Pads");
-    assert(down(flatPad(1))==44);
-    p.up(0,0);
-    for(int i=0;i<16;++i) {
-        assert(down(pad(i))==first+i);
-        assert(p.up(0,0)==(i%8==Roll?first+i+keyOff:-1));
-        assert(p.letter(keys[i],true)==first+i);
-        assert(p.letter(keys[i],true)==-1);
-        assert(p.letter(keys[i],false)==(i%8==Roll?first+i+keyOff:-1));
+    p.pose.resetView();p.cameraChanged();
+    // Shared material controls remain native and typed values use the same IDs.
+    auto type=[&](Rect r,const char* value){click(r);for(const char* c=value;*c;++c)p.type(*c,write);p.type(13,write);};
+    type(control(Hardness).value,"63");assert(p.get(Hardness)==63);
+    type(control(Travel).value,"72");assert(p.get(motion::Friction)==72);
+    for(int id:{Travel,Grip,Variation,Division,Room})assert(!p.enabled(id));
+    p.keyEditor.choose(36,0);p.keyEditor.ensure(p.book());
+    const auto old=p.canonical;const auto depths=p.depths[Executions::first];
+    p.keyEditor.draft.edit(motion::Travel,83);
+    assert(p.canonical==old&&p.depths[Executions::first]==depths);
+    Draw(output,p,{1120,800});save("ExecutionMotion");
+    p.keyEditor.page=1;Draw(output,p,{1120,800});save("ExecutionGrip");
+    p.keyEditor.page=2;Draw(output,p,{1120,800});save("ExecutionVelocity");
+    assert(!p.keyEditor.draft.recipe.enabled(motion::Velocity));
+    p.keyEditor.draft.edit(motion::Fixed,1);assert(p.keyEditor.draft.recipe.enabled(motion::Velocity));
+    p.keyEditor.draft.copy=true;p.keyEditor.draft.name="My forward";
+    assert(p.keyEditor.draft.save(p.book(),write));
+    assert(p.book().route(36).index==8&&p.book().recipe(8)[motion::Travel]==83);
+    char profileName[25];p.keyName(36,profileName);assert(std::string(profileName)=="My forward");
+    p.feedback(HitA,float(1<<19));p.feedback(motion::NoteA,37);assert(p.keyLit(36)&&!p.keyLit(37));
+    p.keyEditor.cancel();assert(!p.keyEditor.open());
+    p.keyEditor.choose(36,0);p.keyEditor.ensure(p.book());
+    p.keyEditor.draft.edit(motion::Duration,300);p.type(27,write);
+    assert(!p.keyEditor.open()&&p.book().recipe(8)[motion::Duration]==42);
+    auto profilesBeforeKit=p.canonical;
+    for(int kit=0;kit<int(std::size(kits));++kit){p.load(kit,[&](int id,float value){assert(!retired(id)&&!executionId(id)&&id<motion::first);write(id,value);});assert(p.canonical==profilesBeforeKit);}
+    // Legacy per-key edit buttons and duplicate shared-material shortcuts are absent.
+    auto oldEdit=p.keyboard().configure(36);down(oldEdit);assert(!p.keyEditor.open());p.up(oldEdit.cx(),oldEdit.cy());
+    auto beforeShortcuts=p.values;
+    for(int j=1;j<4;++j){auto r=pm::ui::dockDial(j).knob;down(r);assert(p.drag==-1&&p.values==beforeShortcuts);p.up(r.cx(),r.cy());}
+    // Long press opens single and sustained motion keys; any sounding repeat is released.
+    for(int note:{36,first+Roll}){
+        auto key=p.keyboard().keys[note].rect;int x=key.cx(),y=key.y+key.h-5;
+        assert(p.down(x,y,false,write)==-1);
+        auto now=Clock::now();int start=p.hold(now+std::chrono::milliseconds(150));
+        assert(start==(note==first+Roll?note:-1));
+        int off=p.hold(now+std::chrono::milliseconds(650));
+        assert(off==(note==first+Roll?keyOff+note:-1));
+        assert(p.keyEditor.open()&&p.keyEditor.note==note);
+        assert(p.up(x,y)==-1);p.keyEditor.cancel();
     }
-    assert(p.letter(' ',true)==uiStop);
-    p.letter(' ',false);
-    int mapping=p.book().base+p.book().keyId(first);
-    p.feedback(mapping,pm::play::Route{0,6}.code());
-    assert(p.letter(keys[0],true)==first);
-    p.feedback(mapping,0);
-    assert(p.letter(keys[0],false)==keyOff+first);
-    p.letter('U',true); down(pad(14));
-    int released=0;
-    p.blur([&](int code){assert(code==keyOff+42 || code==keyOff+50); ++released;});
-    assert(released==2);
-    auto r=p.keyboard().keys[42].rect;
-    assert(click(r)==first+Double);
-    down(r); assert(p.hold(Clock::now()+std::chrono::seconds(1))==42);
-    assert(p.up(0,0)==keyOff+42);
-    down(r); auto start=p.shift; p.move(r.x-91,r.y,write);
-    assert(p.hold(Clock::now()+std::chrono::seconds(1))<0);
-    assert(p.up(r.x,r.y)==-1 && p.shift>start);
-    click(views[0]);
-    p.down(216,286,false,write); p.move(334,247,write);
-    assert(p.up(334,247)==-1 && p.pose.yaw!=0);
-    assert(p.wheel(330,276,.5) && p.pose.zoom>1);
-    click(views[4]); assert(p.pose.zoom==1 && p.pose.yaw==0);
-    // Return to a known patch for the optional screenshot comparison.
-    p.load(0,write);
-    p.feedback(PanB,defaults[PanB]);
-    p.feedback(Grip,defaults[Grip]);
-    p.shift=pm::ui::PairPiano{}.shift;
-    click(views[1]);
-    p.feedback(Variation,0);
-    assert(!p.values[Inertia] && !p.enabled(BrakeA));
-    click(method(1));
-    assert(p.values[Inertia] && p.enabled(BrakeA) && p.enabled(BrakeB));
-    type(control(BrakeA).value,"0");type(control(BrakeB).value,"100");
-    type(control(BrakeA,true).value,"25");
-    assert(p.get(depthId(BrakeA))==25 && p.get(BrakeA)==0);
-    type(control(BrakeA,true).value,"0");
-    type(control(Grip,true).cc,"22");
-    assert(p.assignedCC(BrakeA)==-1 && p.assignedCC(depthId(Grip))==22);
-    type(control(BrakeB,true).cc,"22");
-    assert(p.assignedCC(depthId(Grip))==-1 && p.assignedCC(depthId(BrakeB))==22);
-    type(control(BrakeB).cc,"22");
-    assert(p.assignedCC(depthId(BrakeB))==-1);
-    assert(controller(p.routes,BrakeB)==22 && controller(p.routes,BrakeA)==-1);
-    click(control(BrakeB).cc);p.type(127,write);
-    assert(controller(p.routes,BrakeA)==22 && controller(p.routes,BrakeB)==23);
-    assert(p.pose.motion);
-    Engine e;
-    e.set(Inertia,1);e.set(Variation,0);e.set(BrakeB,100);
-    Event events[]={{0,3,{0xb9,22,0}},{0,3,{144,36,90}},{0,3,{144,45,90}}};
-    float a[64],b[64],*out[]={a,b};
-    e.render(out,64,events,3,48000);
-    for(int i:std::array<int,4>{HitA,HitB,TraceA,TraceB})p.feedback(i,e.get(i));
-    auto moment=Clock::now();
-    for(auto& f:p.flashes)f.start=moment-std::chrono::milliseconds(80);
-    p.animate(moment);
-    assert(p.previews[0].alpha && p.previews[1].alpha);
-    assert(p.previews[0].grains.travel()>0 && p.previews[1].grains.travel()<0);
-    double x,y,radius;
-    assert(p.scene.body(0,x,y,radius) && p.surface(int(x),int(y))==Push);
-    Draw(output,p,{1120,800});save("Inertia");
-    click(views[0]);Draw(output,p,{1120,800});save("InertiaPads");
-    click(views[1]);p.animate(moment);
-    assert(!p.previews[0].alpha && !p.previews[1].alpha);
-    click(profileBox(0));click(menuItem(0));assert(!p.enabled(BrakeA)&&p.enabled(BrakeB));
-    click(control(BrakeA).value);assert(!p.input.active());
-    click(control(BrakeA,true).value);assert(!p.input.active());
-    click(method(0));assert(!p.values[Inertia] && p.values[BrakeB]==100);
-    std::puts("Portable models, menu, keyboard, pads, focus loss, holds, orbit, zoom and four window sizes passed");
+    for(Canvas view:{Canvas{840,600},Canvas{1120,800},Canvas{2240,1600}}){Draw(output,p,view);assert(!output.screen.data.empty());}
+    std::puts("Native controls, software rendering, profile conditions, draft/copy/save/cancel passed");
 }

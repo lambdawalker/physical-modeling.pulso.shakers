@@ -4,10 +4,11 @@ import AppKit
 let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser
 let apps = home.appendingPathComponent("Applications")
+let clap = home.appendingPathComponent("Library/Audio/Plug-Ins/CLAP")
 let standard = home.appendingPathComponent("Library/Audio/Plug-Ins/VST3")
 let payload = Bundle.main.resourceURL!.appendingPathComponent("Payload")
 let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as! String
-let names = ["Semilla-\(version).vst3", "SemillaMulti-\(version).vst3", "Semilla.app"]
+let names = ["Semilla-\(version).vst3", "SemillaMulti-\(version).vst3", "Semilla-\(version).clap", "SemillaMulti-\(version).clap", "Semilla.app"]
 var removePrevious = CommandLine.arguments.contains("--remove-previous")
 
 func olderBundles(_ folder: URL) -> [URL] {
@@ -28,7 +29,7 @@ func olderBundles(_ folder: URL) -> [URL] {
 
 func install(_ folder: URL) throws {
     let obsolete = removePrevious ? olderBundles(folder) : []
-    let paths = names.map { ($0, ($0 == "Semilla.app" ? apps : folder).appendingPathComponent($0)) }
+    let paths = names.map { ($0, ($0 == "Semilla.app" ? apps : ($0.hasSuffix(".clap") ? clap : folder)).appendingPathComponent($0)) }
     for (name, dest) in paths {
         let source = payload.appendingPathComponent(name)
         guard let id = Bundle(url: source)?.bundleIdentifier,
@@ -65,7 +66,7 @@ while true {
     let prompt = NSAlert()
     prompt.messageText = "Where should Semilla install the VST3 plug-ins?"
     prompt.informativeText = "Choose a folder your DAW scans for Semilla and Semilla Multi.\n\n" +
-        folder.path + "\n\nThe standalone app goes in ~/Applications."
+        folder.path + "\n\nCLAP plug-ins go in ~/Library/Audio/Plug-Ins/CLAP. The standalone app goes in ~/Applications."
     let cleanup = NSButton(checkboxWithTitle: "Move the previous VST3 pair to Trash (older projects may need it)", target: nil, action: nil)
     cleanup.state = removePrevious ? .on : .off
     cleanup.sizeToFit()

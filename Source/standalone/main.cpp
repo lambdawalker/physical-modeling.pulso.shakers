@@ -19,14 +19,14 @@ namespace {
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
-    std::atomic<float> controls[total]{}, hits[2]{}, traces[2]{};
+    std::atomic<float> controls[motion::storageEnd]{}, hits[2]{}, traces[2]{};
     std::atomic<unsigned> read{0},write{0},silence{0};
     static constexpr unsigned capacity=128;
     Event queue[capacity]{};
     Audio() {
         engine.studio.options.setup(pm::model::grain,total);
-        for(int i=0;i<total;++i)
-            controls[i]=studioId(i)?engine.studio.get(i-studioStart):defaults[i];
+        for(int i=0;i<motion::storageEnd;++i)
+            controls[i]=studioId(i)?engine.studio.get(i-studioStart):i>=total&&i<motion::first?engine.studio.options.v[i-total]:engine.get(i);
     }
     void play(int note) {
         if (note<0) return;
@@ -41,9 +41,10 @@ struct Audio {
     }
     static void callback(void* ptr, Uint8* data, int size) {
         auto& a=*static_cast<Audio*>(ptr);
-        for(int i=0;i<total;++i){
+        for(int i=0;i<motion::storageEnd;++i){
             if(studioId(i))a.engine.studio.set(i-studioStart,a.controls[i].load());
-            else if(!outputId(i))a.engine.set(i,a.controls[i].load());
+            else if(i>=total&&i<motion::first)a.engine.studio.options.set(i-total,a.controls[i].load());
+            else if(!outputId(i)&&!motion::output(i))a.engine.set(i,a.controls[i].load());
         }
         unsigned start=a.read.load(),end=a.write.load(),n=end-start;
         Event events[capacity];
@@ -61,6 +62,9 @@ struct Audio {
         for (int i=0; i<2; ++i) {
             a.traces[i]=a.engine.get(TraceA+i);
             a.hits[i]=a.engine.get(HitA+i);
+            a.controls[motion::DurationA+i]=a.engine.get(motion::DurationA+i);
+            a.controls[motion::PositionA+i]=a.engine.get(motion::PositionA+i);
+            a.controls[motion::NoteA+i]=a.engine.get(motion::NoteA+i);
         }
     }
 };
@@ -94,7 +98,7 @@ int main(int argc,char** argv) {
     auto write=[&](int i,float value) {
         if(p.studioPanel.modelChange(i,value)){
             SDL_LockAudioDevice(device);
-            audio->engine.studio.options.set(i-p.studioPanel.options.base,value);
+            audio->engine.studio.options.set(i-p.studioPanel.options.base,value);audio->controls[i]=value;
             SDL_UnlockAudioDevice(device);
             p.cameraChanged();p.dirty=true;return;
         }
@@ -105,10 +109,10 @@ int main(int argc,char** argv) {
         p.feedback(i,value);
         audio->controls[i]=p.get(i);
     };
-    pm::play::LocalMap<Executions> layout;
+    pm::play::LocalExecution<Executions,motion::first,motion::Friction+1> layout;
     if(!test){
         char* folder=SDL_GetPrefPath("Pulso","Semilla");
-        layout.load(folder,write);
+        layout.load(folder,write,motion::clean);
         SDL_free(folder);
     }
     SDL_PauseAudioDevice(device,0);
@@ -132,6 +136,7 @@ int main(int argc,char** argv) {
             p.studioPanel.phase=.005*SDL_GetTicks();p.dirty=true;
         }
         while (SDL_PollEvent(&e)) {
+            pm::ui::DialModifiers modifiers(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_SHIFT));
             if(e.type==SDL_DROPFILE){
                 audio->engine.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;
@@ -157,7 +162,7 @@ int main(int argc,char** argv) {
                 p.dirty=true;
                 break;
             case SDL_KEYDOWN: case SDL_KEYUP:
-                if(p.input.active()&&e.type==SDL_KEYDOWN){
+                if((p.input.active()||p.keyEditor.open())&&e.type==SDL_KEYDOWN){
                     p.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
                     break;
                 }
@@ -165,22 +170,27 @@ int main(int argc,char** argv) {
                     audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
                 break;
             case SDL_MOUSEBUTTONDOWN:
+                if((SDL_GetModState()&KMOD_CTRL)&&pm::ui::Piano::area.contains(x(e.button.x),y(e.button.y))){p.keyEditor.choose(p.noteAt(x(e.button.x),y(e.button.y)),p.selected);p.dirty=true;break;}
                 audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
                 break;
-            case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y))); break;
+            case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y)));if(p.tapRelease>=0){audio->play(keyOff+p.tapRelease);p.tapRelease=-1;}break;
             case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
             case SDL_MOUSEWHEEL: {
                 int mx,my;
                 SDL_GetMouseState(&mx,&my);
-                p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
+                if(!p.keyEditor.scroll(x(mx),y(my),e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,p.book()))p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
                 break;
             }
             }
         }
+        if(p.keyEditor.audition){p.keyEditor.audition=false;p.keyEditor.ensure(p.book());motion::Audition a;a.part=p.keyEditor.draft.part;a.recipe=p.keyEditor.draft.recipe;audio->engine.drafts.push(a);}
         audio->play(p.hold(Clock::now()));
         for (unsigned i=0; i<2; ++i) {
             p.feedback(HitA+i,audio->hits[i].load());
             p.feedback(TraceA+i,audio->traces[i].load());
+            p.feedback(motion::DurationA+i,audio->controls[motion::DurationA+i].load());
+            p.feedback(motion::PositionA+i,audio->controls[motion::PositionA+i].load());
+            p.feedback(motion::NoteA+i,audio->controls[motion::NoteA+i].load());
         }
         if (p.dirty) {
             screen=SDL_GetWindowSurface(window);
@@ -216,7 +226,7 @@ int main(int argc,char** argv) {
         SDL_Delay(15);
     }
     SDL_CloseAudioDevice(device);
-    if(!layout.save(p.book()))SDL_Log("Could not save execution profiles");
+    if(!layout.save([&](int i){return p.get(i);},motion::clean))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
     return test && !audio->hits[0].load() ? 1 : 0;
