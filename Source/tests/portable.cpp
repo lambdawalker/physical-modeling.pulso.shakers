@@ -57,6 +57,8 @@ int main(int argc,char** argv) {
     p.keyEditor.draft.copy=true;p.keyEditor.draft.name="My forward";
     assert(p.keyEditor.draft.save(p.book(),write));
     assert(p.book().route(36).index==8&&p.book().recipe(8)[motion::Travel]==83);
+    char profileName[25];p.keyName(36,profileName);assert(std::string(profileName)=="My forward");
+    p.feedback(HitA,float(1<<19));p.feedback(motion::NoteA,37);assert(p.keyLit(36)&&!p.keyLit(37));
     p.keyEditor.cancel();assert(!p.keyEditor.open());
     p.keyEditor.choose(36,0);p.keyEditor.ensure(p.book());
     p.keyEditor.draft.edit(motion::Duration,300);p.type(27,write);

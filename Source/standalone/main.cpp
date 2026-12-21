@@ -64,6 +64,7 @@ struct Audio {
             a.hits[i]=a.engine.get(HitA+i);
             a.controls[motion::DurationA+i]=a.engine.get(motion::DurationA+i);
             a.controls[motion::PositionA+i]=a.engine.get(motion::PositionA+i);
+            a.controls[motion::NoteA+i]=a.engine.get(motion::NoteA+i);
         }
     }
 };
@@ -189,6 +190,7 @@ int main(int argc,char** argv) {
             p.feedback(TraceA+i,audio->traces[i].load());
             p.feedback(motion::DurationA+i,audio->controls[motion::DurationA+i].load());
             p.feedback(motion::PositionA+i,audio->controls[motion::PositionA+i].load());
+            p.feedback(motion::NoteA+i,audio->controls[motion::NoteA+i].load());
         }
         if (p.dirty) {
             screen=SDL_GetWindowSurface(window);

@@ -94,6 +94,15 @@ void transactions(){
     std::vector<float> saved;for(int i=0;i<motion::storageEnd;++i)saved.push_back(e.get(i));
     motion::Audition a;a.recipe.set(motion::Travel,99);e.drafts.push(a);e.render(out,1,static_cast<Event*>(nullptr),0,48000);
     for(int i=0;i<motion::storageEnd;++i)if(!outputId(i)&&!motion::output(i))assert(e.get(i)==saved[i]);
+    auto note=hit(0,41);e.render(out,1,&note,1,48000);assert(e.get(motion::NoteA)==42&&e.get(motion::NoteB)==0);
+    e.drafts.push(a);e.render(out,1,static_cast<Event*>(nullptr),0,48000);assert(e.get(motion::NoteA)==0);
+    auto audition=[&](bool overrides){
+        Engine model;Take audio(4096);float* channels[]={audio.left.data(),audio.right.data()};
+        Event cc[]={{0,3,{0xb0,1,127}},{0,3,{0xb0,102,127}},{0,3,{0xb0,103,127}}};
+        model.render(channels,1,cc,overrides?3:0,48000);model.drafts.push(a);
+        model.render(channels,4096,static_cast<Event*>(nullptr),0,48000);return audio;
+    };
+    assert(difference(audition(false),audition(true))==0); // Live channel overrides never leak into draft audition.
     std::puts("Shared/copy drafts, duplicate rejection, migration, layout copy and isolated audition passed");
 }
 int main(){

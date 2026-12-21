@@ -36,13 +36,13 @@ class Engine {
     void configure() {
         for(int d=0;d<2;++d)
             voices[d].configure(int(patch[ModelA+d]),live(d,4*d),
-                gripCC[sourceChannel[d]]>=0?gripCC[sourceChannel[d]]/127.:sounding[d].grip(motionAge[d]*1000/rate));
+                sourceChannel[d]>=0&&gripCC[sourceChannel[d]]>=0?gripCC[sourceChannel[d]]/127.:sounding[d].grip(motionAge[d]*1000/rate));
     }
     void resetSound() {
         studio.clear();studio.prepareAll(rate);
         for(int d=0;d<2;++d) {
             offset[d].reset(d);
-            played[d]={};voices[d].reset(rate,d); hits[d]=traces[d]=0;
+            played[d]={};playedNote[d]=-1;voices[d].reset(rate,d); hits[d]=traces[d]=0;
             sounding[d]=motion::Recipe{};motionAge[d]=0;repeats[d]=0;
         }
         room={};
@@ -51,11 +51,13 @@ class Engine {
         configure();
     }
     pm::play::Route played[2]{};
-    int sourceChannel[2]{};
+    int sourceChannel[2]{},playedNote[2]{-1,-1};
     void excite(int d,motion::Recipe recipe,double speed,bool repeated=false) {
         offset[d].begin(target,specs,depths.active);
-        recipe.set(motion::Travel,recipe[motion::Travel]+displacement.delta(sourceChannel[d],0)*100./127);
-        recipe.set(motion::Duration,recipe[motion::Duration]+displacement.delta(sourceChannel[d],1)*2);
+        if(sourceChannel[d]>=0){
+            recipe.set(motion::Travel,recipe[motion::Travel]+displacement.delta(sourceChannel[d],0)*100./127);
+            recipe.set(motion::Duration,recipe[motion::Duration]+displacement.delta(sourceChannel[d],1)*2);
+        }
         if(!recipe[motion::Fixed])recipe.set(motion::Velocity,speed*127);
         recipe.sample(offset[d].rng);
         speed=recipe[motion::Velocity]/127.;
@@ -121,7 +123,7 @@ class Engine {
         const int d=route.part;
         auto recipe=book().recipe(route.index,d);
         auto& v=voices[d];
-        played[d]=route;sourceChannel[d]=channel;
+        played[d]=route;playedNote[d]=key;sourceChannel[d]=channel;
         v.rolling=-1;repeats[d]=0;
         if(recipe[motion::Repeat]) {
             repeating[d]=recipe;
@@ -140,6 +142,7 @@ public:
     pm::dsp::studio::Rack<2> studio{.85,.57,2.1};
     Patch patch=defaults;
     float get(unsigned i) const {
+        if(i==motion::NoteA||i==motion::NoteB)return playedNote[i-motion::NoteA]+1;
         if(i==motion::DurationA||i==motion::DurationB)return sounding[i-motion::DurationA][motion::Duration];
         if(i==motion::PositionA||i==motion::PositionB)return voices[i-motion::PositionA].position();
         if(i==motion::Friction)return friction;
@@ -209,7 +212,7 @@ public:
         if(voices[0].profile()!=int(patch[ModelA]) || voices[1].profile()!=int(patch[ModelB])) configure();
         if(uiCommand.exchange(0)==uiStop)resetSound();
         studio.bpm=bpm;studio.prepareAll(rate);
-        if(frames)drafts.drain([&](const motion::Audition& a){voices[a.part].rolling=-1;repeats[a.part]=0;excite(a.part,a.recipe,a.velocity/127.);});
+        if(frames)drafts.drain([&](const motion::Audition& a){voices[a.part].rolling=-1;repeats[a.part]=0;playedNote[a.part]=-1;sourceChannel[a.part]=-1;excite(a.part,a.recipe,a.velocity/127.);});
         unsigned e=0;
         for(unsigned i=0;i<frames;++i) {
             while(e<size && events[e].frame<=i) {

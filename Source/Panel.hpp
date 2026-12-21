@@ -105,15 +105,18 @@ public:
         const int controls[]={Hardness,Bounce,FillA+4*selected};
         return controls[j-1];
     }
+    bool keyLit(int n)const{
+        auto now=Clock::now();for(int d=0;d<2;++d)if(get(motion::NoteA+d)==n+1&&flashes[d].intensity(now)>0)return true;
+        return false;
+    }
+    void keyName(int n,char* name)const{
+        auto r=book().route(n);if(r.assigned())book().name(r,name);
+        else std::snprintf(name,25,"%s",r.silent()?"Silent":"Unassigned");
+    }
     pm::ui::PianoLabel pianoLabel(int n)const{
-        auto now=Clock::now();
-        constexpr const char* symbols[]={"P","L","A","S","D","T","R","X"};
-        int k=action(n);
-        if(n==stop)return {n,'!',"X"};
-        if(k<0)return {n,0,nullptr,false,true};
-        const auto& f=flashes[k/8];
-        char key=n==first+k?char(std::toupper(keys[k])):0;
-        return {n,key,symbols[k%8],false,false,f.intensity(now)>0&&f.key()==k%8,k/8==selected,k/8};
+        int k=action(n);auto r=book().route(n);char key=k>=0&&n==first+k?char(std::toupper(keys[k])):0;
+        if(n==stop&&!r.assigned())return {n,'!',"X"};
+        return {n,key,nullptr,false,!r.assigned(),keyLit(n),r.assigned()&&r.part==selected,r.assigned()?r.part:-1};
     }
     pm::ui::ExecutionEditor<motion::Book,motion::Draft> keyEditor;
     std::array<float,motion::storageEnd-motion::first> canonical{};

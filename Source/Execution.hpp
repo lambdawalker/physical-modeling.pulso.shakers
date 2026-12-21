@@ -43,7 +43,7 @@ inline const char* choice(int f,int v){
 constexpr int nameWords=8,words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+16*words,size=layoutStart+8*layoutWords,end=first+size;
 constexpr int Friction=end,DurationA=Friction+1,DurationB=Friction+2,PositionA=Friction+3,PositionB=Friction+4;
-constexpr int storageEnd=Friction+5;
+constexpr int NoteA=Friction+5,NoteB=Friction+6,storageEnd=Friction+7;
 constexpr bool output(int i){return i>=DurationA&&i<storageEnd;}
 constexpr int id(int p,int f){return first+1+p*words+f;}
 constexpr int layoutId(int l,int f){return first+layoutStart+(l-5)*layoutWords+f;}

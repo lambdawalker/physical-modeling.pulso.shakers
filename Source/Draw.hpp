@@ -225,11 +225,12 @@ class Draw {
         int n=a>0 ? 8*d+f.key() : panel.hover;
         if(n>=0) {
             char msg[104];
-            snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],strokeNames[n%8],first+n);
+            char name[25];panel.keyName(first+n,name);
+            snprintf(msg,sizeof msg,"%s    /    %s    ·    MIDI %d",parts[n/8],name,first+n);
             if(a>0 && panel.values[TraceA+d]){
                 auto trace=MotionTrace::decode(unsigned(panel.values[TraceA+d]));
                 snprintf(msg,sizeof msg,"%s    /    %s    ·    Brake %.0f%%",
-                         parts[d],strokeNames[f.key()],100*trace.brake);
+                         parts[d],f.stroke()?"Returning motion":"Forward motion",100*trace.brake);
             }
             text(viewport.cx(),449,msg,15,accents[n/8],1,true,a>0?std::min(1.,a*4):1.);
         } else {
@@ -286,18 +287,21 @@ class Draw {
     void triggers(){
         for(int n=0;n<16;++n){
             auto r=pad(n);
-            auto f=panel.flashes[n/8];
             unsigned accent=accents[n/8];
             if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
-            bool lit=f.intensity(now)>0&&f.key()==n%8;
+            bool lit=panel.keyLit(first+n);
             g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
             box({r.x+7,r.cy()-12,23,24},well,4);
             char key[2]={char(std::toupper(keys[n])),0};
             text(r.x+18,r.cy()+5,key,13,accent,1,true);
-            text(r.x+36,r.cy()+5,strokeNames[n%8],13,lit?bg:ink);
+            char label[25];panel.keyName(first+n,label);
+            char shortName[12];std::snprintf(shortName,sizeof shortName,"%.10s",label);
+            text(r.x+36,r.cy()+5,shortName,13,lit?bg:ink);
         }
         int current=panel.padIndex();
-        panel.heading(g,parts[panel.selected],strokeNames[current%8],first+current,char(std::toupper(keys[current])),current%8,strokes);
+        char label[25];panel.keyName(first+current,label);
+        char shortName[16];std::snprintf(shortName,sizeof shortName,"%.14s",label);
+        panel.heading(g,parts[panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
         const char* labels[]={"Hard","Bounce","Fill"};
         for(int j=1;j<4;++j){
             int i=panel.quick(j),var=depthId(i);
