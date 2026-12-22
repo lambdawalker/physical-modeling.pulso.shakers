@@ -37,6 +37,7 @@ class Editor final : public UI {
         for(int i:dials){if(!panel.enabled(i))continue;auto k=specs[i];const int v=depthId(i);
             native.add({i,v,panel.assignedCC(i),v>=0?panel.assignedCC(v):-1,k.name,i<4?"Left Body Mix":i<8?"Right Body Mix":"Body Mix",{},panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)});
         }
+        native.add({motion::Friction,-1,-1,-1,"Friction","Body Mix",{},panel.get(motion::Friction),0,100,40,0,{"%"},false});
         native.filter();
     }
 #endif
