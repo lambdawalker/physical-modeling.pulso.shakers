@@ -295,18 +295,20 @@ class Draw {
         g.button(motionButton,"Edit this key's motion");
     }
     void triggers(){
-        for(int n=0;n<16;++n){
-            auto r=pad(n);
-            unsigned accent=accents[n/8];
-            if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
-            bool lit=panel.keyLit(first+n);
-            g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
-            box({r.x+7,r.cy()-12,23,24},well,4);
-            char key[2]={char(std::toupper(keys[n])),0};
-            text(r.x+18,r.cy()+5,key,13,accent,1,true);
-            char label[25];panel.keyName(first+n,label);
-            char shortName[12];std::snprintf(shortName,sizeof shortName,"%.10s",label);
-            text(r.x+36,r.cy()+5,shortName,13,lit?bg:ink);
+        if(!panel.nativeWorkspace){
+            for(int n=0;n<16;++n){
+                auto r=pad(n);
+                unsigned accent=accents[n/8];
+                if(n%8==0)text(24,r.cy()+5,parts[n/8],14,accent,0,true);
+                bool lit=panel.keyLit(first+n);
+                g.frame(r,lit?accent:panel.hover==n?theme::raised:theme::surface,6,panel.hover==n?accent:edge);
+                box({r.x+7,r.cy()-12,23,24},well,4);
+                char key[2]={char(std::toupper(keys[n])),0};
+                text(r.x+18,r.cy()+5,key,13,accent,1,true);
+                char label[25];panel.keyName(first+n,label);
+                char shortName[12];std::snprintf(shortName,sizeof shortName,"%.10s",label);
+                text(r.x+36,r.cy()+5,shortName,13,lit?bg:ink);
+            }
         }
         int current=panel.padIndex();
         char label[25];panel.keyName(first+current,label);

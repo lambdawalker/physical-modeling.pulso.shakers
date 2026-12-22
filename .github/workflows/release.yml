@@ -41,7 +41,7 @@ jobs:
 
   packages:
     needs: dependencies
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@2d84f2cc1a7cf11737d953c74e2985fe355b1eb8
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@55895ef99b3bf075027507258f8f6c5fe69ba8ba
     with:
       product: Semilla
       slug: semilla

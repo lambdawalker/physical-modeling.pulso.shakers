@@ -92,6 +92,7 @@ class Panel:public pm::ui::PairPiano {
         studioPanel.placePhysical(pose,0,m.angle,m.distance,int(m.type),{16,8,6},10);
         scene.update(pose);dirty=true; }
 public:
+    bool nativeWorkspace=false;
     pm::ui::StudioPanel studioPanel{studioStart,viewport,true,.6f,1.8f,pm::model::grain,total};
     bool stripVisible()const{return menu<0&&!keyEditor.open();}
     pm::ui::MicStrip micStrip()const{
@@ -272,7 +273,7 @@ public:
         rotating=false;dirty=true;
     }
     int surface(int x,int y) const {
-        for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
+        if(!nativeWorkspace)for (int i=0; i<16; ++i) if (pad(i).contains(x,y)) return i;
         return scene.pick(x,y,pose.threeD);
     }
     template<class Write>
