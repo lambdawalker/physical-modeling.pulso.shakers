@@ -335,7 +335,7 @@ public:
             if(strip.cell(d).contains(x,y)){select(d,first);return -1;}
             if(profileBox(d).contains(x,y)){selected=menu=d;hover=choice=-1;return -1;}
         }
-        if(editExecution.contains(x,y)||motionButton.contains(x,y)){keyEditor.choose(first+padIndex(),selected);return -1;}
+        if((nativeWorkspace&&pm::ui::Piano::articulation.contains(x,y))||editExecution.contains(x,y)||motionButton.contains(x,y)){keyEditor.choose(first+padIndex(),selected);return -1;}
         for (int i=0;i<int(std::size(views));++i) {
             if (i>1 && !pose.threeD) break;
             if (!views[i].contains(x,y)) continue;
