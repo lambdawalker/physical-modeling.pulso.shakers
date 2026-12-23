@@ -9,6 +9,7 @@ static void configureWorkspace(pm::ui::NativeWorkspace& native,Panel& panel,pm::
     if(pm::ui::browser::sceneOnly){native.setView(canvas,false);return;}
 #endif
     native.setView(canvas,panel.stripVisible()&&!panel.studioPanel.open);
+    if(native.orient(panel.pose))panel.cameraChanged();
 }
 static void populateWorkspace(pm::ui::NativeWorkspace& native,Panel& panel){
     native.catalog.clear();

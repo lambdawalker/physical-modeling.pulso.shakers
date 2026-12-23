@@ -96,7 +96,7 @@ int main(int argc,char** argv) {
     auto* window=SDL_CreateWindow("Semilla",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
                                   Canvas::width,Canvas::height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     if (!window) return error();
-    SDL_SetWindowMinimumSize(window,840,600);
+    SDL_SetWindowMinimumSize(window,pm::ui::NativeWorkspace::minimumWidth,pm::ui::NativeWorkspace::minimumHeight);
     Panel p;
     p.nativeWorkspace=true;
     pm::ui::SdlWorkspace workspace{makeWorkspace()};

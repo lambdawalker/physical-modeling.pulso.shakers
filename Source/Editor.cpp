@@ -211,7 +211,7 @@ public:
 #ifdef PULSO_BROWSER_UI
         setGeometryConstraints(840,600,true,false,false);
 #else
-        setGeometryConstraints(560,520,false,false,false);
+        setGeometryConstraints(pm::ui::NativeWorkspace::minimumWidth,pm::ui::NativeWorkspace::minimumHeight,false,false,false);
 #endif
     }
 };
