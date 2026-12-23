@@ -176,7 +176,7 @@ class Draw {
         panel.animate(now);
     }
     void stage() {
-        g.frame({16,74,628,436},well,12);
+        g.fill({16,74,628,436},well,0);
         const auto& pose=panel.pose;
         for(int d=0;d<2;++d){
             auto r=profileBox(d);
@@ -310,19 +310,39 @@ class Draw {
                 text(r.x+36,r.cy()+5,shortName,13,lit?bg:ink);
             }
         }
-        int current=panel.padIndex();
-        char label[25];panel.keyName(first+current,label);
-        char shortName[16];std::snprintf(shortName,sizeof shortName,"%.14s",label);
-        panel.heading(g,parts[panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
-        const auto route=panel.book().route(first+current);
-        if(route.assigned()){
-            const auto recipe=panel.book().recipe(route.index,route.part);char summary[40];
-            std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[motion::Travel]);text(110,706,summary,13,muted);
-            std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[motion::Duration]);text(110,732,summary,13,muted);
-            if(recipe[motion::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[motion::Velocity]);
-            else std::snprintf(summary,sizeof summary,"From MIDI");
-            text(110,758,summary,13,muted);
-        }else text(110,732,route.silent()?"Silent key":"Unassigned key",13,muted);
+        if(panel.nativeWorkspace){
+            g.frame(pm::ui::Piano::articulation,theme::surface,10);
+            const auto route=panel.book().route(first+panel.padIndex());
+            if(route.assigned()){
+                const auto q=panel.book().recipe(route.index,route.part);
+                const int x=36+int(217*(q[motion::Duration]-10)/390);
+                const int y=742-int(.65*q[motion::Travel]);
+                char caption[48];
+                std::snprintf(caption,sizeof caption,"Travel %.0f%%   Duration %.0f ms",q[motion::Travel],q[motion::Duration]);
+                text(146,662,caption,12,ink,1,true);
+                for(int i=0;i<=4;++i){
+                    g.fill({36+i*54,677,1,66},edge,0);
+                    g.fill({36,677+i*16,218,1},edge,0);
+                }
+                g.fill({36,y,x-35,1},mint,0);g.fill({x,y,1,743-y},mint,0);
+                g.fill({x-5,y-5,11,11},amber,5);
+                text(146,769,"Edit motion profile",12,mint,1,true);
+            }else text(146,712,"Assign key profile",13,mint,1,true);
+        }else{
+            int current=panel.padIndex();
+            char label[25];panel.keyName(first+current,label);
+            char shortName[16];std::snprintf(shortName,sizeof shortName,"%.14s",label);
+            panel.heading(g,parts[panel.selected],shortName,first+current,char(std::toupper(keys[current])),current%8,strokes,"Key");
+            const auto route=panel.book().route(first+current);
+            if(route.assigned()){
+                const auto recipe=panel.book().recipe(route.index,route.part);char summary[40];
+                std::snprintf(summary,sizeof summary,"Travel %.0f%%",recipe[motion::Travel]);text(110,706,summary,13,muted);
+                std::snprintf(summary,sizeof summary,"Duration %.0f ms",recipe[motion::Duration]);text(110,732,summary,13,muted);
+                if(recipe[motion::Fixed])std::snprintf(summary,sizeof summary,"Fixed velocity %.0f",recipe[motion::Velocity]);
+                else std::snprintf(summary,sizeof summary,"From MIDI");
+                text(110,758,summary,13,muted);
+            }else text(110,732,route.silent()?"Silent key":"Unassigned key",13,muted);
+        }
         panel.keyboard().paint(g,[&](int n){return panel.pianoLabel(n);},panel.book(),panel.keyEditor.note,panel.selected,false);
     }
 public:
