@@ -17,29 +17,18 @@
 
 START_NAMESPACE_DISTRHO
 using namespace semilla;
+#include "Workspace.inc"
 class Editor final : public UI {
     Panel panel;
     Clock::time_point next{};
     int editing=-1;
     Canvas view() const { return {int(getWidth()),int(getHeight())}; }
-    pm::ui::NativeWorkspace native{{650,66,470,444},{16,84,628,80},{16,164,628,346},638,80,false};
+    pm::ui::NativeWorkspace native=makeWorkspace();
 #ifdef SEMILLA_PORTABLE_UI
     pm::ui::NativeSoftwareBrush nativeOutput;
 #endif
-    void syncNative(){
-#ifdef PULSO_BROWSER_UI
-        if(pm::ui::browser::sceneOnly){native.setView(view(),false);return;}
-#endif
-        native.setView(view(),panel.stripVisible()&&!panel.studioPanel.open);
-    }
-    void refreshNative(){
-        native.catalog.clear();
-        for(int i:dials){if(!panel.enabled(i))continue;auto k=specs[i];const int v=depthId(i);
-            native.add({i,v,panel.assignedCC(i),v>=0?panel.assignedCC(v):-1,k.name,i<4?"Left Body Mix":i<8?"Right Body Mix":"Body Mix",{},panel.get(i),k.lo,k.hi,k.initial,v>=0?panel.get(v):0,units(i)});
-        }
-        native.add({motion::Friction,-1,-1,-1,"Friction","Body Mix",{},panel.get(motion::Friction),0,100,40,0,{"%"},false});
-        native.filter();
-    }
+    void syncNative(){configureWorkspace(native,panel,view());}
+    void refreshNative(){populateWorkspace(native,panel);}
     void finish() {
         if (editing>=0) editParameter(editing,false);
         editing=-1;
