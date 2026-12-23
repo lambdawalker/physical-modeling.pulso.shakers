@@ -14,8 +14,15 @@
 #include <memory>
 #include <string_view>
 
+#include <pm/ui/sdl_workspace.hpp>
+#ifdef SEMILLA_PORTABLE_UI
+#include <pm/ui/native_software.inc>
+#else
+#include <pm/ui/native_cairo.hpp>
+#endif
 using namespace semilla;
 namespace {
+#include "../Workspace.inc"
 struct Audio {
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
     Engine engine;
@@ -91,6 +98,12 @@ int main(int argc,char** argv) {
     if (!window) return error();
     SDL_SetWindowMinimumSize(window,840,600);
     Panel p;
+    p.nativeWorkspace=true;
+    pm::ui::SdlWorkspace workspace{makeWorkspace()};
+    auto& native=workspace.native;
+#ifdef SEMILLA_PORTABLE_UI
+    pm::ui::NativeSoftwareBrush composed;
+#endif
 #ifdef SEMILLA_PORTABLE_UI
     Portable output;
 #endif
@@ -123,10 +136,6 @@ int main(int argc,char** argv) {
         SDL_Surface* screen=SDL_GetWindowSurface(window);
         if (!screen) return error();
         Canvas canvas{screen->w,screen->h};
-        int w,h;
-        SDL_GetWindowSize(window,&w,&h);
-        auto x=[&](int v){return canvas.localX(v*double(canvas.w)/std::max(1,w));};
-        auto y=[&](int v){return canvas.localY(v*double(canvas.h)/std::max(1,h));};
         SDL_Event e;
         if(p.studioPanel.inspecting()||(p.studioPanel.expanded&&p.studioPanel.open&&p.studioPanel.sectionIndex==3)){
             SDL_LockAudioDevice(device);
@@ -141,6 +150,8 @@ int main(int argc,char** argv) {
                 audio->engine.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;
             }
+            if(workspace.route(window,e,p,configureWorkspace,write,
+                [](bool){},[&](int id){if(id>=0&&id<8)p.selected=id/4;},p.dirty))continue;
             if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST)p.studioPanel.blur();
             if(e.type==SDL_KEYDOWN&&!p.input.active()&&p.stripVisible()&&
                !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&
@@ -149,11 +160,11 @@ int main(int argc,char** argv) {
                 p.cameraChanged();
             }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
                      p.studioPanel.mouse(p.micStrip(),p.stripVisible(),p.pose.threeD,
-                         x(e.button.x),y(e.button.y),e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
+                         e.button.x,e.button.y,e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
                          SDL_GetModState()&KMOD_SHIFT,SDL_GetModState()&KMOD_CTRL,write)){
                 if(e.type==SDL_MOUSEBUTTONDOWN)p.input.cancel();
                 p.dirty=true;
-            }else if(e.type==SDL_MOUSEMOTION&&p.studioPanel.move(p.pose,x(e.motion.x),y(e.motion.y),write)){
+            }else if(e.type==SDL_MOUSEMOTION&&p.studioPanel.move(p.pose,e.motion.x,e.motion.y,write)){
                 p.cameraChanged();
             }else switch (e.type) {
             case SDL_QUIT: running=false; break;
@@ -170,15 +181,15 @@ int main(int argc,char** argv) {
                     audio->play(p.letter(e.key.keysym.sym,e.type==SDL_KEYDOWN));
                 break;
             case SDL_MOUSEBUTTONDOWN:
-                if((SDL_GetModState()&KMOD_CTRL)&&pm::ui::Piano::area.contains(x(e.button.x),y(e.button.y))){p.keyEditor.choose(p.noteAt(x(e.button.x),y(e.button.y)),p.selected);p.dirty=true;break;}
-                audio->play(p.down(x(e.button.x),y(e.button.y),e.button.button==SDL_BUTTON_RIGHT,write));
+                if((SDL_GetModState()&KMOD_CTRL)&&pm::ui::Piano::area.contains(e.button.x,e.button.y)){p.keyEditor.choose(p.noteAt(e.button.x,e.button.y),p.selected);p.dirty=true;break;}
+                audio->play(p.down(e.button.x,e.button.y,e.button.button==SDL_BUTTON_RIGHT,write));
                 break;
-            case SDL_MOUSEBUTTONUP: audio->play(p.up(x(e.button.x),y(e.button.y)));if(p.tapRelease>=0){audio->play(keyOff+p.tapRelease);p.tapRelease=-1;}break;
-            case SDL_MOUSEMOTION: p.move(x(e.motion.x),y(e.motion.y),write); break;
+            case SDL_MOUSEBUTTONUP: audio->play(p.up(e.button.x,e.button.y));if(p.tapRelease>=0){audio->play(keyOff+p.tapRelease);p.tapRelease=-1;}break;
+            case SDL_MOUSEMOTION: p.move(e.motion.x,e.motion.y,write); break;
             case SDL_MOUSEWHEEL: {
                 int mx,my;
-                SDL_GetMouseState(&mx,&my);
-                if(!p.keyEditor.scroll(x(mx),y(my),e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,p.book()))p.wheel(x(mx),y(my),e.wheel.x+e.wheel.y);
+                mx=workspace.wheelX;my=workspace.wheelY;
+                if(!p.keyEditor.scroll(mx,my,e.wheel.x+e.wheel.y,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,p.book()))p.wheel(mx,my,e.wheel.x+e.wheel.y);
                 break;
             }
             }
@@ -196,14 +207,17 @@ int main(int argc,char** argv) {
             screen=SDL_GetWindowSurface(window);
             if (!screen) return error();
             canvas={screen->w,screen->h};
+            configureWorkspace(native,p,canvas);
+            populateWorkspace(native,p);
 #ifdef SEMILLA_PORTABLE_UI
             if (canvas.w<2 || canvas.h<2) { SDL_Delay(15); continue; }
-            Draw(output,p,canvas);
+            Draw(output,p,native.visible?native.rasterView<Canvas>():canvas);
+            if(native.visible)composed.compose(native,output,p.input);
             SDL_FillRect(screen,nullptr,SDL_MapRGB(screen->format,16,27,32));
             if (SDL_MUSTLOCK(screen) && SDL_LockSurface(screen)<0) return error();
-            auto* dest=static_cast<Uint8*>(screen->pixels)+canvas.y()*screen->pitch+
-                       canvas.x()*screen->format->BytesPerPixel;
-            auto& frame=output.screen;
+            auto* dest=static_cast<Uint8*>(screen->pixels)+(native.visible?0:canvas.y())*screen->pitch+
+                       (native.visible?0:canvas.x())*screen->format->BytesPerPixel;
+            auto& frame=native.visible?composed.screen:output.screen;
             int result=SDL_ConvertPixels(frame.w,frame.h,SDL_PIXELFORMAT_RGB888,frame.data.data(),
                                          frame.w*4,screen->format->format,dest,screen->pitch);
             if (SDL_MUSTLOCK(screen)) SDL_UnlockSurface(screen);
@@ -211,7 +225,7 @@ int main(int argc,char** argv) {
 #else
             auto* surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,canvas.w,canvas.h);
             auto* c=cairo_create(surface);
-            Draw(c,p,canvas);
+            pm::ui::paintNativeCairo(c,native,p.input,[&](cairo_t* target,Canvas view){Draw(target,p,view);});
             cairo_destroy(c);
             cairo_surface_flush(surface);
             if (SDL_MUSTLOCK(screen)) SDL_LockSurface(screen);
@@ -229,5 +243,9 @@ int main(int argc,char** argv) {
     if(!layout.save([&](int i){return p.get(i);},motion::clean))SDL_Log("Could not save execution profiles");
     SDL_DestroyWindow(window);
     SDL_Quit();
+    if(test&&(!workspace.native.visible||!workspace.native.browsing()||workspace.native.filtered.empty())){
+        SDL_Log("Native workspace did not render its control catalog");
+        return 5;
+    }
     return test && !audio->hits[0].load() ? 1 : 0;
 }
