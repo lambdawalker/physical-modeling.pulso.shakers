@@ -176,7 +176,7 @@ class Draw {
         panel.animate(now);
     }
     void stage() {
-        g.fill({16,74,628,436},well);
+        g.fill({16,74,628,436},well,0);
         const auto& pose=panel.pose;
         for(int d=0;d<2;++d){
             auto r=profileBox(d);
@@ -321,10 +321,10 @@ class Draw {
                 std::snprintf(caption,sizeof caption,"Travel %.0f%%   Duration %.0f ms",q[motion::Travel],q[motion::Duration]);
                 text(146,662,caption,12,ink,1,true);
                 for(int i=0;i<=4;++i){
-                    g.fill({36+i*54,677,1,66},edge);
-                    g.fill({36,677+i*16,218,1},edge);
+                    g.fill({36+i*54,677,1,66},edge,0);
+                    g.fill({36,677+i*16,218,1},edge,0);
                 }
-                g.fill({36,y,x-35,1},mint);g.fill({x,y,1,743-y},mint);
+                g.fill({36,y,x-35,1},mint,0);g.fill({x,y,1,743-y},mint,0);
                 g.fill({x-5,y-5,11,11},amber,5);
                 text(146,769,"Edit motion profile",12,mint,1,true);
             }else text(146,712,"Assign key profile",13,mint,1,true);
