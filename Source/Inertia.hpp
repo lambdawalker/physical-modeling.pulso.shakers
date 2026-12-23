@@ -84,8 +84,9 @@ public:
         }
     }
     template<class Contact>
-    void step(Contact contact) {
-        if(!size)return;
+    double step(Contact contact) {
+        if(!size)return 0;
+        double dragLoss=0;
         double before=hand;
         hand=path.velocity(++elapsed);
         double dx=.5*(before+hand);
@@ -94,7 +95,9 @@ public:
         for(int i=0;i<size;++i) {
             auto& g=groups[i];
             g.x+=g.v-dx;
-            double relative=(g.v-hand)*g.drag;
+            const double slip=g.v-hand;
+            double relative=slip*g.drag;
+            dragLoss+=slip*slip-relative*relative;
             if((g.x>=g.width && relative>0) || (g.x<=0 && relative<0)) {
                 // Moving-wall collision. No additional scheduled rebound.
                 if(std::abs(relative)>.00025) {
@@ -110,6 +113,7 @@ public:
         }
         // Bound the last slow flights and end in a repeatable settled bed.
         if(!moving || elapsed>=path.steps+340)size=0;
+        return dragLoss;
     }
 };
 } // namespace semilla

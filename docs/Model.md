@@ -1,43 +1,33 @@
 # From hand movement to audio
 
-A forward stroke decelerates the container. Grains continue moving and strike the inner wall at different times. On a return they reach another surface, often with less momentum. A woven caxixi has a particularly strong contrast between base and side. A cabasa scrapes a chain over ridges, and a shekere carries beads on a flexible external net.
+## Movement and impact
 
-## Collision model
+Each hand has an independent [moving-wall model](../Source/Inertia.hpp). A key selects a [motion recipe](Execution.md). Forward and return move the shell in opposite directions. Travel and velocity determine the distance. Duration sets the stopping time. Braking sets how abruptly the hand slows. The symmetric speed curve covers the same distance at every braking setting.
 
-[The voice](../Source/Rattle.hpp) represents groups of particles by weighted packets. The profile's measured duration, hand travel, speed, fill and gesture set a spread of flight times. Each gesture draws travel from the interval around the panel setting, limited to 0–100% and scaled by the full Travel range. That draw also sets the double spacing and rebound timing. The grain positions concentrate around the measured attack fraction. Each landing deposits impact energy and tone into a fixed 512 ms circular queue with half-millisecond bins. Up to three secondary landings use decreasing flight intervals. Each rebound multiplies energy by the squared restitution coefficient. On a cabasa, contact times bunch near successive ridges. The net distributes contacts in delayed groups. This is a statistical approximation to granular motion.
+Fill sets the population of 12 to 48 grain groups and the available clearance. Every 0.5 ms the solver updates their positions relative to the shell and their velocities in the room. On a reversal, moving grains can meet the returning wall. Friction reduces slip. A wall collision sends the squared relative speed to the sound model and reverses the relative velocity according to the shell's restitution and the Rebound control. The solver bounds remaining flights to 170 ms after the hand stops.
 
-The bin contents drive short, independently randomized streams of signed impulses at audio rate. Twenty-four damped modes per hand color these forces. Their integrated impulse energies are normalized so that fitted amplitude weights survive sample-rate changes. A separate resonator responds to a shell tap or accent. Velocity changes energy, timing and tilt. The grip control shortens the contact response and increases loss in the modes. Lost motion cannot be retriggered by releasing grip.
+## From a collision to a cloud of contacts
 
-[The engine](../Source/Engine.hpp) processes sample-offset events, scheduled return strokes and fractional roll intervals. It uses fixed storage, two independent random sequences per hand, the shared Common resonators, MIDI ordering, room and stereo bus layout. Ordinary CCs precede notes at equal offsets in blocks of up to 512 events. Larger blocks use host order. There is no audio allocation, file access, look-ahead, background sample service or dependency on the editor.
+The [voice](../Source/Rattle.hpp) drives signed grain impulses through 24 damped resonances and a body mode. Each resonance has a normalized impulse response. Pitch shifts the modes. Hardness, impact speed and grip change their relative strength.
 
-## Player and radiation
+On Maraca Large, Maraca Medium and Shekere, part of each impact reaches the shell immediately. The rest spreads through faster and slower groups of neighbouring grains or beads. Each group passes a fraction of its remaining energy through three stages every half millisecond. The stages carry an energy-weighted brightness value, so overlapping contacts keep their own colour. A slow stroke also produces rubbing from drag losses and movement along the side. Grip drains stored energy throughout the stroke. Opening the hand cannot bring that energy back.
 
-The note chooses the hand. [Two hands](../README.md#modeling-and-capture) scales that hand’s strength and changes scatter and touch. The [engine](../Source/Engine.hpp) applies a stroke’s placement and angle variation to Travel and Hardness. The grain packets then evolve within the same gesture. The microphones receive the native contributions before the room return. Choose [By instrument](../README.md#semilla-multi-routing) to listen to one hand at a time.
+On Shekere, a sharp stop pulls the net tight. The model estimates tension from peak hand deceleration. Tension shortens the bead response and couples collisions more strongly to a 91 Hz gourd resonance at zero pitch. A slow shake excites little of that resonance. These are fitted approximations. The [recording comparison](Contacts.md) explains the measurements and uncertainties.
 
-## Inertia on Rawhide
+## Performance and recording
 
-The optional [motion model](../Source/Inertia.hpp) replaces the Classic landing generator for explicit Push and Pull notes on Maraca Large and Medium. The note starts at the beginning of braking. The sign chooses the moving wall. Entry speed depends on velocity, distance depends on realized Travel and Brake sets the shape. The controller is captured at note-on. Grip and Hardness stay live. Neither a note-off nor a later Brake change redirects an existing stroke.
+The [engine](../Source/Engine.hpp) resolves motion variations at note-on and schedules optional return strokes or held repeats. Player variation can alter a moving hand. A stationary Catch stays stationary. CC1 controls grip on the playing channel. Panic stops both hands and clears the effects.
 
-Let `u` be elapsed time divided by the stopping duration. The hand speed as a fraction of entry speed is `1 / (1 + (u / (1 - u))^n)`, with endpoints 1 and 0. The exponent runs from 2 to 8 with Brake. The speed at u plus the speed at 1 minus u equals the entry speed. A trapezoidal sum over the 0.5 ms steps therefore covers the same distance at every Brake setting. At velocity 90 and CC20 = 64 with Variation off, stopping takes 40 ms. The normalized trajectory is a design estimate.
+The microphones receive the shell, contact and body contributions before the room return. Choose By instrument to hear each hand separately. The editor replays a representative grain trajectory and never drives the audio. The audio path uses fixed storage and requires no recordings, file access or network connection.
 
-Fill controls the population of 12 to 48 groups and available clearance. In an isolated stroke each group begins at hand speed. Positions are relative to the shell and velocities are in the room frame. A reversal preserves the moving bed. Collisions reflect relative velocity using the profile restitution and Rebound. Their squared relative speed contributes energy once to the current bin of the existing voice. The 24 resonances, noise, panning and room remain shared with Classic. Residual flights have a 170 ms limit after the hand stops. Catch clears the hand and its grain state. Panic clears both hands and the room.
+## Calibration
 
-The two existing movement outputs still carry direction, velocity and timing. Two appended display outputs encode the realized Brake and Travel at 7 bits each, Fill and restitution at 5 bits each. The editor reconstructs a representative stroke at quarter speed. That illustration starts with a settled bed. The audio retains the actual grain history through overlapping strokes and runs independently of the editor.
+The [original study](Measurements.md) used 16 videos to estimate grain spread and shell colour. The first 70% of each excerpt supplied the fit. The later 30% were also inspected while refining timing. Competing sounds ruled out two additional clips, LP Professional Maracas and Munyungo Signature Shekere. Effective dimensions, grain counts and restitution are design estimates.
 
-## Calibration and limits
-
-The [measurement tool](../tools/measure.py) reads 16 playing windows identified by source ID. Two additional clips, LP Professional Maracas and Munyungo Signature Shekere, contained substantial competing audio and were left out of the fit. The runtime includes only aggregate statistics and model parameters. Source audio and video stay outside the repository. Each of the six families has at least one modeled profile.
-
-A nonnegative spectral fit estimates each mode's weight from normalized short-time power spectra. The first 70% of each excerpt supplies the fit and the later 30% a comparison. The second part was inspected while refining gesture timing. This is an internal comparison on the same performances. It cannot establish perceptual equivalence to an isolated instrument. Room, microphone, player, codec and overlapping strokes affect the measurements. Effective grain counts, physical dimensions, finishes, restitution, impact tilt and tap tuning are design estimates. The profile names denote modeled sounds, without claiming manufacturer specifications.
-
-To reproduce the [table](Measurements.md), set `AUDIO` to the reference audio directory with bracketed IDs in the filenames. Run from the product root with NumPy and FFmpeg available. These commands overwrite the generated profile header and measurement table.
+The [current fit](Contacts.md) retains that geometry and replaces the spectral weights for the two Rawhide maracas and Shekere using isolated hits. To regenerate all profiles, supply the original audio directory with bracketed video IDs, the private capture directory and FFmpeg. The following command rewrites the profile header.
 
 ```sh
-uv run tools/measure.py "$AUDIO" --write
-mkdir -p Source/build-check
-c++ -std=c++20 -O3 -ISource -ISource/vendor/pulso/common/include tools/probe.cpp -o Source/build-check/probe
-(cd Source/build-check && ./probe)
-uv run tools/measure.py "$AUDIO" --write --renders Source/build-check
+uv run tools/measure.py "$AUDIO" --contacts "$CAPTURES" --write
 ```
 
-The [Art adapter](../Source/Art.hpp) selects the form and finish for the same profiles. The shared Art shaker mesh projects turned bodies, handles, beads, baskets, caps and netting. Motion follows resolved direction, velocity and flight time. The same projected triangles drive display and picking. Motion and 3D can be disabled independently of synthesis.
+The [Art adapter](../Source/Art.hpp) selects the form and finish for the same profiles. Motion and 3D can be disabled independently of synthesis.

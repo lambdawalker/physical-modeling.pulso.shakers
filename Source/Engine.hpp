@@ -65,7 +65,8 @@ class Engine {
             const auto g=studio.perform(d,true);
             voices[d].responseModel=studio.emitters[d].response;
             speed=std::clamp(speed*g.power,.001,1.);
-            recipe.set(motion::Travel,recipe[motion::Travel]+g.dx);
+            // Position scatter can vary a movement, never start one from rest.
+            if(recipe[motion::Travel]>0)recipe.set(motion::Travel,recipe[motion::Travel]+g.dx);
             recipe.set(motion::Duration,recipe[motion::Duration]+g.dy);
             recipe.set(motion::Brake,recipe[motion::Brake]-30*g.soft);
         }

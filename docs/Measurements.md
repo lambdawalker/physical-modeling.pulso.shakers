@@ -1,5 +1,7 @@
 # Reference measurements
 
+This table records the original video study. See the [isolated stroke comparison](Contacts.md) for the current Maraca Large, Maraca Medium and Shekere results.
+
 FFmpeg decodes each playing excerpt to 48 kHz mono. Fit the first 70% and reserve the last 30% for comparison. Columns show the median active-frame power centroid in Hz and median high-band width at 10 dB below each peak in ms. A 20 ms window sets the time resolution. The probe uses isolated synthetic pushes at velocity 108. Source performances contain both directions, accents, overlapping strokes and room reflections.
 
 | Profile | Source | Seconds | Fit Hz | Fit ms | Held-out Hz | Held-out ms | Model Hz | Model ms |

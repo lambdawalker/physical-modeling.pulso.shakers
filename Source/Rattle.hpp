@@ -10,7 +10,7 @@
 
 namespace semilla {
 // An impact packet represents neighboring grains with similar flight times.
-// Half-millisecond buckets keep the audio callback independent of grain count.
+// Half-millisecond steps bound the work to at most 48 particle groups.
 // The resonators and individual collisions always run at the host sample rate.
 class Rattle {
     static constexpr double pi=std::numbers::pi;
@@ -22,13 +22,44 @@ class Rattle {
         double unit() { return bits()*(1./4294967296.); }
         double signedUnit() { return 2*unit()-1; }
     } noise;
-    struct Packet { float power=0, tone=0; };
-    static constexpr int capacity=1024, bands=std::size(centers);
-    std::array<Packet,capacity> arrivals{};
+    struct Packet {
+        float power=0,tone=0;
+        void add(double energy,double tilt) {
+            power+=float(energy);
+            tone+=float(energy*tilt);
+        }
+    };
+    // A collision can transfer energy through neighbouring seeds or along
+    // rows of beads. Each stage releases a fraction of what it holds every
+    // half millisecond. Carry the spectral moment with the energy so a new
+    // stroke cannot recolour the previous one.
+    struct Scatter {
+        std::array<Packet,3> stages{};
+        float fraction=0;
+        void setTime(double ms) {fraction=float(1-std::exp(-.5/ms));}
+        void excite(double energy,double tilt) {stages.front().add(energy,tilt);}
+        void advance(Packet& output,float retention) {
+            Packet incoming{};
+            for(auto& stage:stages){
+                const Packet released{stage.power*fraction,stage.tone*fraction};
+                stage.power=(stage.power-released.power+incoming.power)*retention;
+                stage.tone=(stage.tone-released.tone+incoming.tone)*retention;
+                if(stage.power<1.e-22f)stage={};
+                incoming=released;
+            }
+            output.power+=incoming.power;
+            output.tone+=incoming.tone;
+        }
+    };
+    static constexpr int bands=std::size(centers);
+    Scatter fast,slow,sliding;
+    bool scatter=false,net=false;
+    double tension=0,slidingLoad=0;
+    float retention=1;
     std::array<pm::dsp::Resonator,bands> modes{};
     std::array<double,bands> weights{};
     pm::dsp::Resonator body;
-    int head=0, model=-1, remaining=0;
+    int model=-1, remaining=0;
     uint32_t seed=1;
     double rate=48000, phase=0, decay=0, power=0, color=0;
     double lastPitch=-100, density=0, lastGrip=0, grainGrip=0, shellGrip=1;
@@ -44,18 +75,33 @@ class Rattle {
         double norm=.5*(1/(1-r*r)-(1-d)/(1-2*d+r*r*r*r));
         m.drive=std::clamp((.49-f/rate)*18.,0.,1.)/std::sqrt(std::max(norm,.00001));
     }
-    void deposit(double timeMs,double e,double brightness) {
-        int i=std::clamp(int(timeMs*2),0,capacity-1);
-        auto& p=arrivals[(head+i)%capacity];
-        p.power+=float(e);
-        p.tone+=float(e*brightness);
+    void contact(Packet& direct,double relative,bool rebound) {
+        const double energy=grainEnergy*sqr(relative);
+        const double speed=std::abs(relative);
+        body.v+=relative*body.drive*(net?.10+4.65*tension:.3);
+        if(!scatter){
+            direct.add(energy,.45*(speed/.025-.65)-(rebound?.24:0));
+            return;
+        }
+        // Hard impacts mobilise more of the bed and shorten rolling times.
+        // The net spreads motion further until braking draws it tight.
+        const double force=std::min(1.,speed/.013);
+        const double tilt=(force-.48)*.98-(rebound?.24:0)-(net?.14*tension:0);
+        const double prompt=net?.025+.08*tension:.09;
+        const double quick=net?.10+.82*tension:force*.90;
+        const double audible=energy*(.48+.82*force);
+        direct.add(audible*prompt,tilt+.10);
+        fast.excite(audible*(1-prompt)*quick,tilt);
+        slow.excite(audible*(1-prompt)*(1-quick),tilt-.09);
     }
     void clear() {
         motion.reset();
         trace=0;
-        remaining=head=0;
+        remaining=0;
         phase=power=color=0;
-        arrivals.fill({});
+        fast.stages={};
+        slow.stages={};
+        sliding.stages={};
         for(auto& m:modes) m.x=m.v=0;
         body.x=body.v=0;
     }
@@ -85,14 +131,17 @@ public:
                 tune(modes[i],centers[i]*ratio,(110+.098*centers[i])*ratio);
                 weights[i]=profile.weights[i];
             }
-            double hz=profile.shape==Shape::Net?218:profile.shape==Shape::Basket?410:
+            net=profile.shape==Shape::Net;
+            scatter=net||profile.shape==Shape::Hide;
+            double hz=net?91:profile.shape==Shape::Basket?410:
                       profile.shape==Shape::Tube?930:profile.shape==Shape::Egg?1270:
                       profile.shape==Shape::Cabasa?740:profile.shape==Shape::DoubleTube?1090:
                       profile.shape==Shape::Mini?980:profile.shape==Shape::Beaded?630:
                       id==9?328:486;
-            tune(body,hz*ratio,profile.shape==Shape::Tube?47:89);
+            tune(body,hz*ratio,net?5.5:profile.shape==Shape::Tube?47:89);
         }
         lastGrip=grip;
+        if(scatter)retention=float(std::exp(-grip*118*.0005));
         grainGrip=std::exp(-grip*118/rate);
         shellGrip=std::exp(-grip*1800/rate);
     }
@@ -108,12 +157,25 @@ public:
         const double geometry=std::clamp(p.widthMs/60.,.4,2.2);
         const double resistance=std::clamp(friction+(p.shape==Shape::Cabasa?.2:0),0.,1.);
         motion.start(path,fill,restitution,resistance,geometry);
+        if(scatter){
+            // Peak slope of the hand's velocity curve, in distance per bin².
+            const double deceleration=std::abs(path.entry)*path.exponent/path.steps;
+            tension=std::clamp((deceleration-.0009)*1450.,0.,1.);
+            const double mobility=std::clamp(1+.42*(restitution-p.restitution)-.5*(resistance-.4),.55,1.45);
+            fast.setTime((net?6.:3.7)*mobility);
+            slow.setTime((net?17.5:8.4)*mobility);
+            sliding.setTime((net?25.:16.)*mobility);
+            // A tilted bed slides along the side before the wall stops.
+            // Load scales with stroke length. Sharp stops lift grains free.
+            const double load=travel*speed*resistance/(1+sqr(deceleration/.00018));
+            slidingLoad=.00011*motion.count()*load;
+        }
         trace=MotionTrace{brake,travel,fill,restitution}.encode();
         const double densityFactor=.14+1.72*fill;
         density=std::clamp(p.particles*densityFactor*57./rate,.022,.84);
         grainEnergy=3.2*(.46+.54*densityFactor)/(motion.count()*sqr(.025));
-        if(!remaining){noise.state=seed;head=0;phase=power=color=0;}
-        remaining=std::max(remaining,int(rate*(recipe[motion::Duration]*.001+.19)));
+        if(!remaining){noise.state=seed;phase=power=color=0;}
+        remaining=std::max(remaining,int(rate*(recipe[motion::Duration]*.001+(net?.5:.19))));
         return recipe[motion::Duration];
     }
     double position()const{return motion.travel();}
@@ -122,18 +184,26 @@ public:
         if(!remaining) return 0;
         if(!--remaining) { clear(); return 0; }
         if(phase<=0) {
+            Packet p;
             if(motion.active()) {
-                motion.step([&](int,double relative,bool rebound) {
-                    const double energy=grainEnergy*sqr(relative);
-                    body.v+=relative*body.drive*.3;
-                    const double tilt=.45*(std::abs(relative)/.025-.65);
-                    deposit(0,energy,tilt-(rebound?.24:0));
+                const double before=motion.travel();
+                const double dragLoss=motion.step([&](int,double relative,bool rebound) {
+                    contact(p,relative,rebound);
                 });
+                if(scatter){
+                    // Side friction does work only over actual displacement.
+                    // Relative drag between moving grains can persist at rest.
+                    const double slide=slidingLoad*std::abs(motion.travel()-before);
+                    sliding.excite(grainEnergy*(slide+.22*dragLoss),-.24);
+                }
             }
-            auto& p=arrivals[head];
+            if(scatter){
+                fast.advance(p,retention);
+                slow.advance(p,retention);
+                sliding.advance(p,retention);
+            }
             power+=p.power;
             color+=p.tone;
-            p={}; head=(head+1)%capacity;
             phase+=rate*.0005;
         }
         phase-=1;

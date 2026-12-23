@@ -71,6 +71,74 @@ void motionPhysics(){
     for(int panic:{120,123})assert(render({}, {hit(0),{2000,3,{0xb0,uint8_t(panic),0}}}).energy(2000)==0);
     std::puts("Trajectory distance integral, collisions, duration, held repetition, grip and panic passed");
 }
+// The dry references have a cloud of contacts, a shorter, brighter hard
+// stroke, and a low gourd note only under substantial net tension.
+double spreadMs(const Take& t,double rate){
+    double total=t.energy(),sum=0;
+    int start=-1;
+    for(unsigned i=0;i<t.left.size();++i){
+        sum+=t.left[i]*t.left[i]+t.right[i]*t.right[i];
+        if(start<0&&sum>=.1*total)start=int(i);
+        if(sum>=.9*total)return (int(i)-start)*1000./rate;
+    }
+    return 0;
+}
+double brightness(const Take& t){
+    double d=0;
+    for(unsigned i=1;i<t.left.size();++i){
+        double x=t.left[i]-t.left[i-1];
+        d+=x*x;
+    }
+    return 2*d/t.energy();
+}
+double gourdShare(const Take& t,double rate){
+    // Energy projected onto the measured 90 Hz cavity region, first 100 ms.
+    double x=0,y=0;
+    int n=int(rate*.1);
+    for(int i=0;i<n;++i){
+        double phase=2*std::numbers::pi*90*i/rate;
+        x+=t.left[i]*std::cos(phase);
+        y+=t.left[i]*std::sin(phase);
+    }
+    return 4*(x*x+y*y)/(n*t.energy());
+}
+void measuredContacts(){
+    for(int model:{9,10,13}){
+        auto setup=[&](Engine& e){e.set(ModelA,model);e.set(PanA,0);};
+        auto ordinary=render(setup,{hit(0,36,71)});
+        double width=spreadMs(ordinary,48000);
+        auto soft=render(setup,{hit(0,36,29)}),hard=render(setup,{hit(0,36,113)});
+        std::printf("Shell %d central 80%% %.1f ms, brightness %.2f to %.2f\n",
+                    model,width,brightness(soft),brightness(hard));
+        assert(model==13 ? width>48&&width<110 : width>20&&width<46);
+        assert(brightness(hard)>brightness(soft)*1.12);
+        assert(hard.energy()>soft.energy()*9);
+        // During a long sweep grains still rub against each other between
+        // impacts. The broad strokes should not collapse to a quiet click.
+        auto sweep=render(setup,{hit(0,39,71)});
+        assert(spreadMs(sweep,48000)>60&&sweep.energy()>.13*ordinary.energy());
+        assert(sweep.energy(4800)>sweep.energy()*.15);
+        // The host enables Player. Its position scatter must never start
+        // sliding from a stationary, fully gripped recipe on either hand.
+        for(int note:{43,51}){
+            auto stopped=render([&](Engine& e){
+                setup(e);e.set(ModelB,model);
+                e.studio.options.setup(pm::model::grain,0,false);
+            },{hit(0,note,108)});
+            assert(stopped.energy()==0);
+        }
+        auto held=render(setup,{hit(0,36,71),{1536,3,{0xb0,1,127}},{2400,3,{0xb0,1,0}}});
+        assert(ordinary.energy(2400)>0&&held.energy(2400)<.25*ordinary.energy(2400));
+        for(double rate:{44100.,48000.,96000.}){
+            auto accent=render(setup,{hit(0,38,85)},int(rate*.32),127,rate);
+            assert(spreadMs(accent,rate)<width);
+            if(model==13){
+                assert(gourdShare(accent,rate)>.025&&gourdShare(accent,rate)<.28);
+                assert(gourdShare(ordinary,48000)<.01);
+            }
+        }
+    }
+}
 void transactions(){
     std::array<float,motion::storageEnd> data{};
     const auto book=[&]{return motion::book(data.data(),data.data()+motion::first);};
@@ -115,7 +183,7 @@ void transactions(){
 }
 int main(){
     static_assert(depthStart==36&&Executions::first==60&&studioStart==942&&Inertia==983);
-    controls();motionPhysics();transactions();
+    controls();motionPhysics();measuredContacts();transactions();
     const std::vector<Event> events={hit(19),hit(47,44),hit(812,42),{1225,3,{0xb0,1,80}},hit(2038,40),{6000,3,{0xb0,1,0}},hit(13123,42,0),hit(20117,35)};
     for(double rate:{22050.,44100.,48000.,96000.,192000.}){
         auto a=render({},events,23000,113,rate);

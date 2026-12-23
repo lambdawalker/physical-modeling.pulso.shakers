@@ -13,6 +13,8 @@
 
 A pair of physically modeled maracas and shakers for Pulso. Play each hand independently, mix any two of 16 instruments or hold a note for a tempo-synced roll. The VST3 and standalone app synthesize each stroke from collisions and resonances. They work offline without a sample library.
 
+[Hear the revised Rawhide pair and Shekere](Demos/Semilla-Before-After.wav). Each five-second example plays the previous sound first and the new sound second. In the factory layout, try **Q W E R** for Push, Pull, Accent and Sweep. Listen for the longer rustle on Sweep and the low gourd note on a sharp Shekere accent. Sessions using these three shells will sound different. [See the comparison](docs/Contacts.md).
+
 [Listen to the four-bar demo](Demos/Seeds.wav) · [Compare all 16 profiles](Demos/Profiles.wav) · [Get the MIDI](Demos/Seeds.mid) · [How the model works](docs/Model.md) · [Measurements](docs/Measurements.md) · [Verification](docs/Verification.md)
 
 ![Semilla showing the Rawhide pair, two independent hand controls, gesture pads and piano](Screenshots/Semilla.png)

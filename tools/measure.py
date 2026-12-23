@@ -1,18 +1,19 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12,<3.13"
-# dependencies = ["numpy>=1.26,<3"]
+# dependencies = ["numpy>=1.26,<3", "soundfile>=0.12,<1"]
 # ///
 """Fit statistical contact spectra from privately held demonstrations.
 
-Use the first 70% of each selected window to fit. The last 30% is reserved.
-Requires NumPy and FFmpeg. The instrument never loads these inputs.
+Use the first 70% of each video window and the separate take 1 captures.
+Video decoding requires FFmpeg. The instrument never loads these inputs.
 """
 import argparse
 import os
 from pathlib import Path
 import subprocess
 import numpy as np
+import soundfile as sf
 
 # Playing excerpts in seconds. Exclude speech, backing tracks and end titles.
 # name, model, source, bounds, effective grain cloud density and restitution
@@ -73,12 +74,100 @@ def fit(shape):
         w*=bases.T@(target/(bases@w+1e-12))
     return np.sqrt(w/w.sum())
 
+# Presets and note groups by sound. The library does not label techniques.
+# Each row lists sets, short strokes, accents and longer movements.
+contacts = {
+    9: ((2, 3), (48, 50, 52, 53), (55, 59), (49, 51)),
+    10: ((1,), (48, 50, 52, 53), (55, 59), (49, 51)),
+    13: ((1, 2, 3), (72, 73, 75), (77, 83), (78,)),
+}
+
+def capture(root, preset, note, velocity, take):
+    path = root / f"{preset}-{note}-{velocity}-{take}.wav"
+    audio, rate = sf.read(path, start=4800, frames=12000, always_2d=True)
+    if rate != 48000 or audio.shape != (12000, 2) or np.max(abs(audio)) >= 1:
+        raise ValueError(f"Unexpected capture format or clipping in {path}")
+    return audio.T
+
+def contact_power(audio):
+    # Average channel powers. Summing waveforms can cancel a wide stereo take.
+    frames = np.lib.stride_tricks.sliding_window_view(audio, 960, axis=-1)[..., ::120, :]
+    power = (abs(np.fft.rfft(frames * np.hanning(960))) ** 2).mean(axis=(0, 1))
+    power[1:-1] *= 2
+    if not np.isfinite(power).all() or power.sum() < 1e-14:
+        raise ValueError("Invalid or silent contact")
+    return power / power.sum()
+
+def contact_fit(root):
+    shapes = {}
+    for model, (sets, short, _, _) in contacts.items():
+        examples = [contact_power(capture(root, s, n, v, 1))
+                    for s in sets for n in short for v in (29, 71, 113)]
+        shapes[model] = np.mean(examples, axis=0)
+    return shapes
+
+def contact_features(x):
+    power = contact_power(x)
+    energy = np.mean(x*x, axis=0).cumsum()
+    lo, hi = np.searchsorted(energy, energy[-1] * np.array([.1, .9]))
+    return np.array([(hi-lo)/48, power @ (50*np.arange(len(power)))])
+
+def signature(x):
+    # A different take number can still trigger the same velocity layer.
+    flat = x.ravel()
+    length = np.linalg.norm(flat)
+    if not np.isfinite(length) or length < 1e-7:
+        raise ValueError("Invalid or silent capture")
+    return (flat / length).astype(np.float32)
+
+def compare_contacts(root, renders):
+    all_errors = []
+    training = np.stack([signature(capture(root, s, n, v, 1))
+                         for s in (1, 2, 3) for n in (*range(48, 60), *range(72, 84))
+                         for v in (29, 71, 113)])
+    seen = []
+    print("Profile / MIDI / count / mean absolute error (width ms, centroid Hz)")
+    for model, (sets, *groups) in contacts.items():
+        for action, notes in zip((36, 38, 39), groups):
+            errors = []
+            for velocity in (43, 85, 127):
+                path = renders / f"{model}-{action}-{velocity}.f32"
+                y = np.fromfile(path, np.float32).astype(float).reshape(1, 12000)
+                probe = contact_features(y)
+                for s in sets:
+                    for n in notes:
+                        audio = capture(root, s, n, velocity, 3)
+                        vector = signature(audio)
+                        if np.max(abs(training @ vector)) > .985:
+                            continue
+                        if any(abs(previous @ vector) > .985 for previous in seen):
+                            continue
+                        seen.append(vector)
+                        errors.append(abs(probe - contact_features(audio)))
+            if not errors:
+                raise ValueError(f"No distinct examples for {model} / {action}")
+            all_errors.extend(errors)
+            print(sources[model][0], action, len(errors), np.mean(errors, axis=0).round(2))
+    print("All", len(all_errors), np.mean(all_errors, axis=0).round(2))
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("audio",type=Path)
+    ap.add_argument("audio",type=Path,nargs="?",help="private video excerpts")
+    ap.add_argument("--contacts",type=Path,help="private 48 kHz stereo contact WAVs")
     ap.add_argument("--write",action="store_true",help="regenerate profiles and measurements")
     ap.add_argument("--renders",type=Path,help="folder of 48 kHz dry probe renders")
     a=ap.parse_args()
+    if not a.audio and (a.write or not a.contacts):
+        ap.error("A video directory is required for regeneration or video analysis")
+    if a.write and not a.contacts:
+        ap.error("Regenerating the three calibrated shells also needs --contacts (docs/Contacts.md)")
+    shapes = contact_fit(a.contacts) if a.contacts else {}
+    if not a.audio:
+        for i, shape in shapes.items():
+            print(sources[i][0], ','.join('%.5ff' % w for w in fit(shape)))
+        if a.renders:
+            compare_contacts(a.contacts, a.renders)
+        return
     rows,summary=[],[]
     for i,(name,kind,ident,start,end,density,bounce) in enumerate(sources):
         path,=[p for p in a.audio.rglob('*') if '['+ident+']' in p.stem]
@@ -88,7 +177,7 @@ def main():
         split=int(len(x)*.7)
         (cent,width,attack),shape=spectrum(x[:split])
         valid=spectrum(x[split:])[0]
-        weights=','.join('%.5ff'%w for w in fit(shape))
+        weights=','.join('%.5ff'%w for w in fit(shapes.get(i, shape)))
         skew=np.clip(attack/width,.25,.62)
         rows.append('    {"%s", Shape::%s, %.1ff, %.3ff, %d, %.2ff,\n     {%s}},'%(name,kind,width,skew,density,bounce,weights))
         text=f'| {name} | [{ident}](https://youtu.be/{ident}) | {start}–{end} | {cent:.0f} | {width:.1f} | {valid[0]:.0f} | {valid[1]:.1f} |'
@@ -121,6 +210,8 @@ constexpr Profile profiles[]={
 ''')
         if a.renders:
             (root/'docs/Measurements.md').write_text("""# Reference measurements
+
+See the [isolated stroke comparison](Contacts.md) for the current Maraca Large, Maraca Medium and Shekere results.
 
 FFmpeg decodes each playing excerpt to 48 kHz mono. Fit the first 70% and reserve the last 30% for comparison. Columns show the median active-frame power centroid in Hz and median high-band width at 10 dB below each peak in ms. A 20 ms window sets the time resolution. The probe uses isolated synthetic pushes at velocity 108. Source performances contain both directions, accents, overlapping strokes and room reflections.
 
