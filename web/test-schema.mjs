@@ -24,7 +24,8 @@ for(const count of [0,1,3,13]){action(1,count);assert.equal(state.count,2);asser
 action(0,9);assert.equal(state.slot,1);assert.equal(state.count,2);
 action(80,0);assert.deepEqual(state.slots,initial);
 action(10);assert.equal(state.camera.vibration,false);
-editor._pulso_ui_mouse(141,102,1,1,0);editor._pulso_ui_mouse(141,102,1,0,0);layout();
+// Workspace tools start at y=66, 18 px above the source strip.
+editor._pulso_ui_mouse(141,84,1,1,0);editor._pulso_ui_mouse(141,84,1,0,0);layout();
 assert.equal(state.camera.vibration,true,'Native Motion and HTML Vibration share state');
 // The complete native browser adapter must refresh the scene guide and route
 // a clicked shaker to its isolated current draft, without parameter writes.
