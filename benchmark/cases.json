@@ -1,0 +1,217 @@
+{
+  "product": "Semilla",
+  "velocities": [
+    43,
+    85,
+    113
+  ],
+  "takes": [
+    1,
+    2,
+    3
+  ],
+  "rate": 48000,
+  "duration": 2,
+  "note_on": 0.1,
+  "note_off": 0.35,
+  "cases": [
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 48,
+      "note": 36,
+      "reference": "Maracas 1",
+      "gesture": "Medium push",
+      "parameters": {
+        "Left profile": 10
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 72,
+      "note": 36,
+      "reference": "Shekere 1",
+      "gesture": "Shekere push",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 55,
+      "note": 38,
+      "reference": "Maracas 1",
+      "gesture": "Maraca accent",
+      "parameters": {
+        "Left profile": 10
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 49,
+      "note": 39,
+      "reference": "Maracas 1",
+      "gesture": "Maraca sweep",
+      "parameters": {
+        "Left profile": 10
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 77,
+      "note": 38,
+      "reference": "Shekere 1",
+      "gesture": "Shekere accent",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-1",
+      "source": 78,
+      "note": 39,
+      "reference": "Shekere 1",
+      "gesture": "Shekere sweep",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 48,
+      "note": 36,
+      "reference": "Maracas 2",
+      "gesture": "Large push",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 72,
+      "note": 36,
+      "reference": "Shekere 2",
+      "gesture": "Shekere push",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 55,
+      "note": 38,
+      "reference": "Maracas 2",
+      "gesture": "Maraca accent",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 49,
+      "note": 39,
+      "reference": "Maracas 2",
+      "gesture": "Maraca sweep",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 77,
+      "note": 38,
+      "reference": "Shekere 2",
+      "gesture": "Shekere accent",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-2",
+      "source": 78,
+      "note": 39,
+      "reference": "Shekere 2",
+      "gesture": "Shekere sweep",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 48,
+      "note": 36,
+      "reference": "Maracas 3",
+      "gesture": "Large push",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 72,
+      "note": 36,
+      "reference": "Shekere 3",
+      "gesture": "Shekere push",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 55,
+      "note": 38,
+      "reference": "Maracas 3",
+      "gesture": "Maraca accent",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 49,
+      "note": 39,
+      "reference": "Maracas 3",
+      "gesture": "Maraca sweep",
+      "parameters": {
+        "Left profile": 9
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 77,
+      "note": 38,
+      "reference": "Shekere 3",
+      "gesture": "Shekere accent",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    },
+    {
+      "preset": "hand-percussions-set-3",
+      "source": 78,
+      "note": 39,
+      "reference": "Shekere 3",
+      "gesture": "Shekere sweep",
+      "parameters": {
+        "Left profile": 13
+      },
+      "verified": false
+    }
+  ]
+}

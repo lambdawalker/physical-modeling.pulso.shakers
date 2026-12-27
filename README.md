@@ -1,5 +1,7 @@
 # Semilla
 
+[Sound benchmark](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+
 > Development update: Semilla now uses canonical per-key motion profiles for every shell.
 > Ctrl-click a key (touch: hold) to edit its trajectory, grip, velocity and repetition.
 > Native and HTML share the same transactional editor and physical motion preview.
