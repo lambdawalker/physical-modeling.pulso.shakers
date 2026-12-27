@@ -7,6 +7,9 @@ on:
       - 'docs/**'
       - 'VERSION'
       - 'README.md'
+      - 'benchmark/index.html'
+      - 'benchmark/baseline.json'
+      - 'benchmark/cases.json'
       - 'Demos/**'
       - 'Screenshots/**'
       - 'Source/**'
@@ -36,7 +39,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: lambdawalker/physical-modeling.pulso
-          ref: 306361d59a171f6fed3620e4df8b097dab363ebe
+          ref: 04e9eda32232d1062a23b52ac3c307aea93b26d9
           path: .page-tools
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
