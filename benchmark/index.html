@@ -195,6 +195,7 @@ a{color:var(--mint)}
 <div id="dataset" class="tabs" aria-label="Recording set"></div>
 <style>
 #radar{--sea:#69e1bc;--hint:#b2c2cc;--rule:#343f47;--golden:#ffc17c;--panel:#151c21;margin:18px 0 24px;background:var(--panel);color:#edf4f4;border:1px solid var(--rule);border-radius:16px;overflow:hidden;font:14px/1.45 system-ui,sans-serif}
+#radar{--low:#67e39e;--moderate:#ffd269;--high:#70b6ff;--very-high:#ff777c}
 #radar *{box-sizing:border-box}
 #radar .rad-head,#radar .rad-foot,#radar .rad-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 #radar .rad-head{justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--rule)}
@@ -208,20 +209,25 @@ a{color:var(--mint)}
 #radar .rad-list{padding:16px 28px 16px 8px}
 #radar .rad-list button{display:grid;align-items:center;grid-template-columns:minmax(120px,1fr) minmax(20px,.85fr) 55px;gap:10px;width:100%;border:none;border-bottom:1px solid #29363d;background:none;border-radius:0;font:inherit;line-height:1.2;text-align:left;color:#dce6e9;padding:9px 6px;cursor:pointer}
 #radar .rad-list button:is([aria-pressed=true],:hover,:focus-visible){color:var(--sea);background:#1e3436}
-#radar .rad-list b{font:14px ui-monospace,monospace;text-align:right}
+#radar .rad-list b{font:14px ui-monospace,monospace;text-align:right;color:var(--gap)}
 #radar .rad-list i{height:5px;border-radius:4px;background:#344149;position:relative}
 #radar .rad-list em{display:block;position:absolute;top:-3px;width:2px;height:11px;background:var(--golden)}
-#radar .rad-list u{background:var(--sea);border-radius:4px;display:block;height:100%}
+#radar .rad-list u{background:var(--gap);border-radius:4px;display:block;height:100%}
 #radar .rad-key{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin:0 0 8px 6px;font-size:12px;color:var(--hint)}
 #radar .rad-key span:before{content:"";display:inline-block;width:18px;margin-right:7px;vertical-align:middle;border-top:3px solid var(--sea)}
 #radar .rad-key span+span:before{border-top:2px dashed var(--golden)}
+#radar .rad-bands{display:flex;flex-wrap:wrap;gap:6px 15px;color:var(--hint);font-size:12px;padding:4px 6px 7px}
+#radar .rad-bands span{white-space:nowrap}
+#radar .rad-bands span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--gap)}
 #radar .rad-foot{border-top:1px solid var(--rule);padding:12px 22px;justify-content:space-between;color:var(--hint);font-size:13px}
 #radar label{cursor:pointer}
 #radar input{accent-color:var(--sea);vertical-align:middle}
 #radar .rad-caption{font-size:13px;color:var(--hint);padding:9px 6px 0;min-height:50px}
 #radar .rad-caption strong{color:var(--sea)}
 #radar .rad-about{color:var(--hint);font-size:13px;margin-top:4px}
-#radar .rad-target{stroke:var(--sea);stroke-width:2.5;fill:#69e1bc33}
+#radar .rad-target{stroke:var(--sea);stroke-width:3;fill:#69e1bc33}
+#radar .rad-comparison{stroke:var(--golden);stroke-width:2;stroke-dasharray:6 4;fill:none;pointer-events:none}
+#radar .rad-comparison-dot{fill:none;stroke:var(--golden);stroke-width:1.6;pointer-events:none}
 @media(max-width:850px){
  #radar .rad-body{grid-template-columns:minmax(0,1fr)}
  #radar .rad-list{padding:0 12px 12px}
@@ -243,7 +249,14 @@ a{color:var(--mint)}
   <div class="rad-body">
     <div class="rad-plot"><svg viewBox="0 0 570 420" role="img" aria-label="Radar of acoustic errors, with exact values in the adjoining list"></svg></div>
     <div class="rad-list">
-      <div class="rad-key"></div><div class="rad-axes"></div>
+      <div class="rad-key"></div>
+      <div class="rad-bands" aria-label="VST gap on the full scale">
+        <span style="--gap:var(--low)">0–10%</span>
+        <span style="--gap:var(--moderate)">10–20%</span>
+        <span style="--gap:var(--high)">20–35%</span>
+        <span style="--gap:var(--very-high)">&gt;35%</span>
+      </div>
+      <div class="rad-axes"></div>
       <div class="rad-caption" aria-live="polite"></div>
     </div>
   </div>
@@ -281,6 +294,15 @@ const drawRadar = (()=>{
     return [285+Math.sin(a)*r,209-Math.cos(a)*r];
   };
   const num=v=>v==null?'—':v.toFixed(3);
+  // Classify the normalized error, independent of the visible ring scale.
+  function gapColor(value){
+    if(value==null)return 'var(--hint)';
+    const v=Number(value.toFixed(12)); // Ignore roundoff when averaging at a boundary.
+    if(v<=.10)return 'var(--low)';
+    if(v<.20)return 'var(--moderate)';
+    return v<=.35?'var(--high)':'var(--very-high)';
+  }
+  const percent=v=>(v*100).toFixed(1)+'%';
   const fmt=v=>String(+v.toFixed(4));
   const buttons=axes.map((axis,i)=>{
     const el=document.createElement('button');
@@ -290,14 +312,15 @@ const drawRadar = (()=>{
     return el;
   });
   let focus=null;
-  return function draw(rows,name,overlay=[],comparison=''){
+  return function draw(rows,name,overlay,comparison){
     const values=axes.map(([k])=>avg(rows,k)),prior=axes.map(([k])=>avg(overlay,k));
+    const coincident=values.every((v,i)=>v===prior[i]);
     const max=Math.max(...values,...prior);
     const cap=find('input').checked?1:Math.min(1,Math.max(.25,Math.ceil(max*4)/4));
     find('input').onchange=()=>draw(rows,name,overlay,comparison);
     find('.rad-range').textContent='Center 0   ·   Rings '+[1,2,3,4].map(i=>fmt(cap*i/4)).join('  /  ');
     find('.rad-key').replaceChildren();
-    for(const title of [name,comparison].filter(Boolean)){
+    for(const title of ['VST · '+name,comparison+(coincident?' (overlap)':'')]){
       const el=document.createElement('span');el.textContent=title;find('.rad-key').append(el);
     }
     svg.replaceChildren();
@@ -309,40 +332,49 @@ const drawRadar = (()=>{
       add('line',{x1:285,y1:209,x2:x,y2:y,stroke:'#40535d'});
       return add('text',{x:tx,y:ty+5,'text-anchor':i===0?'middle':tx>285?'start':'end'},label);
     });
-    function trace(a,old){
+    function trace(a,style){
       const points=a.map((v,i)=>v==null?null:point(i,v*160/cap));
       if(points.every(Boolean)){
-        add('polygon',old?{points:points.join(' '),stroke:'#ffc17c','stroke-dasharray':'6 4','stroke-width':2,fill:'none'}:
-                      {points:points.join(' '),class:'rad-target'});
+        add('polygon',{points:points.join(' '),class:style});
       }else{
         // Leave missing measurements open. A missing peak is not a perfect match.
         points.forEach((p,i)=>{
           const q=points[(i+1)%points.length];
-          if(p&&q)add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:old?'#ffc17c':'#69e1bc','stroke-width':2});
+          if(p&&q)add('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:style});
         });
       }
-      return points.map((p,i)=>{
-        if(!p)return null;
-        const dot=add('circle',{cx:p[0],cy:p[1],r:old?3:4.8,fill:old?'#ffc17c':'#69e1bc',stroke:'#101418','stroke-width':1.5});
-        const title=document.createElementNS(ns,'title');title.textContent=axes[i][2]+' · '+num(a[i]);dot.append(title);
-        return dot;
-      });
+      return points;
     }
-    if(overlay.length)trace(prior,true);
-    const dots=trace(values,false);
+    const points=trace(values,'rad-target');
+    // Keep the dashes and hollow markers visible even for identical profiles.
+    const comparisonPoints=trace(prior,'rad-comparison');
+    const dots=points.map((p,i)=>{
+      if(!p)return null;
+      const dot=add('circle',{cx:p[0],cy:p[1],r:5,fill:gapColor(values[i]),stroke:'#101418','stroke-width':1.5,class:'rad-dot'});
+      const title=document.createElementNS(ns,'title');
+      title.textContent=axes[i][2]+' · VST gap '+percent(values[i])+(prior[i]==null?'':' · '+comparison+' '+percent(prior[i]));
+      dot.append(title);
+      return dot;
+    });
+    comparisonPoints.forEach((p,i)=>{
+      if(!p)return;
+      const q=points[i], close=q&&Math.hypot(q[0]-p[0],q[1]-p[1])<8;
+      add('circle',{cx:p[0],cy:p[1],r:close?7:3.5,class:'rad-comparison-dot'});
+    });
     function explain(i){
       buttons.forEach((button,j)=>{
         button.setAttribute('aria-pressed',String(i===j));
         labels[j].style.fill=i===j?'#69e1bc':'';
-        if(dots[j])dots[j].setAttribute('r',i===j?7:4.8);
+        if(dots[j])dots[j].setAttribute('r',i===j?6:5);
       });
       const caption=find('.rad-caption'), title=document.createElement('strong');
-      title.textContent=axes[i][2]+'  ';
-      const other=prior[i]==null?'':' · '+comparison+' '+num(prior[i]);
+      title.textContent=axes[i][2]+(values[i]==null?'':' · '+percent(values[i]))+'  ';
+      const other=prior[i]==null?'':' · '+comparison+' '+percent(prior[i]);
       caption.replaceChildren(title,axes[i][3]+other);
     }
     buttons.forEach((button,i)=>{
       const value=values[i], other=prior[i];
+      button.style.setProperty('--gap',gapColor(value));
       button.querySelector('b').textContent=num(value);
       button.querySelector('u').style.width=(value??0)*100/cap+'%';
       const marker=button.querySelector('em');
@@ -492,8 +524,8 @@ function diagnostics(){
   const hits=indices.flatMap(i=>all[i][pool].flatMap((x,j)=>radarVelocity===null||ix===j?[[i,j]]:[]));
   const name=(scope==='group'?label(group)+' average':c.reference)+(radarVelocity===null?'':' · '+radarVelocity);
   const overlay=prior?hits.map(([i,j])=>prior[i][j].radar):
-    scope==='hit'||radarVelocity!==null?all.filter(x=>x.verified===group).flatMap(x=>x[pool].map(r=>r.radar)):[];
-  drawRadar(hits.map(([i,j])=>all[i][pool][j].radar),name,overlay,prior?'Build '+tag(b):overlay.length?'All strokes and velocities':'');
+    all.filter(x=>x.verified===group).flatMap(x=>x[pool].map(r=>r.radar));
+  drawRadar(hits.map(([i,j])=>all[i][pool][j].radar),name,overlay,prior?(b.isBaseline?'Baseline ':'Build ')+tag(b):'All strokes and velocities');
   const average=(fn)=>{const a=hits.map(([i,j])=>fn(i,j)).filter(Number.isFinite);return a.length?mean(a):null};
   const metric=k=>average((i,j)=>all[i][pool][j].acoustic[k]);
   const val=(a,n)=>a==null?'—':fmt(a,n);
