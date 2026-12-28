@@ -1,15 +1,16 @@
 # Semilla · reference comparison
 
-Lower distances indicate a closer match. A negative change is an improvement.
-Measured 2026-12-26T23:57:15.645335+00:00 · source `0b80c23fae7b` · plug-in SHA-256 `e6256e74b55910b02a7f4045aa7109058c648102c94f414bd3abddd110174b6b`
+[Explore the nine-axis radar](index.html) · [Reference mapping](cases.json)
+
+Each axis measures a separate gap. The center means a match. The distance below summarizes spectrum, envelope and velocity response only. Stereo measurements are descriptive.
+
+Measured 2026-12-28T18:41:58.385983+00:00 · source `de7b02f268a1` · plug-in SHA-256 `e6256e74b55910b02a7f4045aa7109058c648102c94f414bd3abddd110174b6b`
 
 | Reference subset | Cases | Baseline | Current | Change | Spectrum | Envelope | Dynamics (dB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | provisional | 18 | 0.3015 | 0.3015 | +0.0000 | 0.2713 | 0.4331 | 1.71 |
 
 ## Strokes
-
-162 private takes at velocities 43, 85 and 113. Sorted by distance, largest first. The baseline records the factory stereo mix and the parameters in the mapping. A provisional stroke is a candidate match. Confirm its gesture before adjusting the sound.
 
 Source and VST report MIDI note numbers. Timing and brightness values show reference → VST at velocity 85. The last columns show median differences between reference takes, averaged across velocities. They give context for the mismatch.
 
@@ -34,10 +35,6 @@ Source and VST report MIDI note numbers. Timing and brightness values show refer
 | hand-percussions-set-2 | 77 | Shekere 2 | 38 | Shekere accent | provisional | 0.2348 | +0.0000 | 6163 → 6588 | 75 → 55 | 0.1064 | 0.5304 |
 | hand-percussions-set-1 | 49 | Maracas 1 | 39 | Maraca sweep | provisional | 0.2274 | +0.0000 | 7495 → 8403 | 135 → 125 | 0.1237 | 0.4750 |
 
-## Earlier build
-
-The [previous run](previous-a5e71a9.json) at `a5e71a9` scored 0.48946. The baseline at `0b80c23` scored 0.30149 on the same provisional cases. Distance fell by 38.40% overall and fell on 18 of 18 cases.
-
 ## Reproduce
 
-Run `Pulso/tools/benchmark/run Semilla` from the workspace parent with uv and C++20 available. See `Pulso/docs/benchmark.md` in the neighboring Pulso checkout · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
+Run `Pulso/tools/benchmark/run Semilla` from the workspace parent with uv and a C++20 compiler available. [Benchmark guide](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/benchmark.md) · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
