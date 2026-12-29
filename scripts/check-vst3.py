@@ -8,7 +8,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-checker = Path(__file__).resolve().parents[1] / "Source/vendor/pulso/common/tools/check_vst3.py"
-folder = Path(sys.argv[1])
-subprocess.run([sys.executable, checker, "--load",
-                folder / "Semilla.vst3", folder / "SemillaMulti.vst3"], check=True)
+repo = Path(__file__).resolve().parents[1]
+checker = repo / "Source/vendor/pulso/common/tools/check_vst3.py"
+subprocess.run([sys.executable, checker, "--load", "--product-dir", repo, sys.argv[1]], check=True)

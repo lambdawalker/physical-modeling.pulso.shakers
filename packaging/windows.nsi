@@ -2,6 +2,10 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
+Var OldVersion
+Var OldSuffix
+Var RemovePrevious
 Var CLAPDir
 Var VSTDir
 Var OldVSTDir
@@ -37,6 +41,13 @@ Function .onInit
     Abort
   ${EndIf}
   ReadRegStr $OldVSTDir HKCU "${UninstallKey}" "VST3Dir"
+  StrCpy $RemovePrevious "0"
+  ReadRegStr $OldVersion HKCU "${UninstallKey}" "DisplayVersion"
+  ReadRegStr $0 HKCU "${UninstallKey}" "VersionedVST3"
+  StrCpy $OldSuffix ""
+  ${If} $0 == "1"
+    StrCpy $OldSuffix "-$OldVersion"
+  ${EndIf}
   StrCpy $VSTDir "$OldVSTDir"
   ${If} $VSTDir == ""
     StrCpy $VSTDir "$LOCALAPPDATA\Programs\Common\VST3"
@@ -45,6 +56,11 @@ Function .onInit
   ${GetOptions} $0 "/VST3DIR=" $1
   ${IfNot} ${Errors}
     StrCpy $VSTDir "$1"
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/REMOVEPREVIOUS" $1
+  ${IfNot} ${Errors}
+    StrCpy $RemovePrevious "1"
   ${EndIf}
   ClearErrors
 FunctionEnd
@@ -76,22 +92,36 @@ Section "Install"
   File "..\bin\windows\SemillaMulti-${VERSION}.clap"
   WriteRegStr HKCU "${UninstallKey}" "CLAPDir" "$CLAPDir"
   Call CheckVSTDir
-  SetOutPath "$VSTDir\Semilla.vst3\Contents\x86_64-win"
-  File "..\bin\windows\Semilla.vst3\Contents\x86_64-win\Semilla.vst3"
-  SetOutPath "$VSTDir\SemillaMulti.vst3\Contents\x86_64-win"
-  File "..\bin\windows\SemillaMulti.vst3\Contents\x86_64-win\SemillaMulti.vst3"
-  ${If} $OldVSTDir != ""
-  ${AndIf} $OldVSTDir != $VSTDir
-    !insertmacro RemovePlugin "$OldVSTDir" Semilla
-    !insertmacro RemovePlugin "$OldVSTDir" SemillaMulti
+  ${If} $OldVersion != ""
+  ${AndIf} $OldVSTDir != ""
+    ${VersionCompare} "$OldVersion" "${VERSION}" $2
+    ${If} $2 == 2
+      IfSilent +3
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Remove the previous Semilla $OldVersion VST3 pair after updating? Existing projects may need it. Choose No to keep both versions." IDNO +2
+      StrCpy $RemovePrevious "1"
+    ${Else}
+      StrCpy $RemovePrevious "0"
+    ${EndIf}
+  ${Else}
+    StrCpy $RemovePrevious "0"
   ${EndIf}
-  WriteRegStr HKCU "${UninstallKey}" "VST3Dir" "$VSTDir"
+  ClearErrors
+  SetOutPath "$VSTDir\Semilla-${VERSION}.vst3\Contents\x86_64-win"
+  File "..\bin\windows\Semilla-${VERSION}.vst3\Contents\x86_64-win\Semilla-${VERSION}.vst3"
+  SetOutPath "$VSTDir\SemillaMulti-${VERSION}.vst3\Contents\x86_64-win"
+  File "..\bin\windows\SemillaMulti-${VERSION}.vst3\Contents\x86_64-win\SemillaMulti-${VERSION}.vst3"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "..\Source\standalone\out\Semilla.exe"
   File "${SDL_DLL}"
   File "..\Source\standalone\out\Semilla.app\Contents\Resources\Notices.txt"
   File "..\Source\standalone\PLAY.txt"
+  ${If} ${Errors}
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  WriteRegStr HKCU "${UninstallKey}" "VST3Dir" "$VSTDir"
+  WriteRegStr HKCU "${UninstallKey}" "VersionedVST3" "1"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Semilla.lnk" "$INSTDIR\Semilla.exe"
   WriteRegStr HKCU "${UninstallKey}" "DisplayName" "Semilla Shakers"
@@ -100,6 +130,15 @@ Section "Install"
   WriteRegStr HKCU "${UninstallKey}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegDWORD HKCU "${UninstallKey}" "NoModify" 1
   WriteRegDWORD HKCU "${UninstallKey}" "NoRepair" 1
+  ${If} $OldVersion == "${VERSION}"
+  ${AndIf} $OldVSTDir != "$VSTDir"
+  ${AndIf} $OldVSTDir != ""
+    StrCpy $RemovePrevious "1"
+  ${EndIf}
+  ${If} $RemovePrevious == "1"
+    !insertmacro RemovePlugin "$OldVSTDir" "Semilla$OldSuffix"
+    !insertmacro RemovePlugin "$OldVSTDir" "SemillaMulti$OldSuffix"
+  ${EndIf}
 SectionEnd
 Section "Uninstall"
   ReadRegStr $CLAPDir HKCU "${UninstallKey}" "CLAPDir"
@@ -109,8 +148,8 @@ Section "Uninstall"
   ${EndIf}
   ReadRegStr $VSTDir HKCU "${UninstallKey}" "VST3Dir"
   ${If} $VSTDir != ""
-    !insertmacro RemovePlugin "$VSTDir" Semilla
-    !insertmacro RemovePlugin "$VSTDir" SemillaMulti
+    !insertmacro RemovePlugin "$VSTDir" "Semilla-${VERSION}"
+    !insertmacro RemovePlugin "$VSTDir" "SemillaMulti-${VERSION}"
   ${EndIf}
   SetShellVarContext current
   Delete "$SMPROGRAMS\Semilla.lnk"

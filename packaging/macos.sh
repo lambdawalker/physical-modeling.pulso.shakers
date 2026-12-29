@@ -28,6 +28,7 @@ for arch in arm64 x86_64; do
   swiftc -O -target "$arch-apple-macosx11.0" packaging/Installer.swift -o "$stage/setup-$arch"
 done
 for name in Semilla SemillaMulti; do
+  name="$name-$v"
   bundle="$payload/$name.vst3"
   ditto "bin/arm64/$name.vst3" "$bundle"
   binary="$bundle/Contents/MacOS/$name"
