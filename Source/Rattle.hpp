@@ -59,13 +59,17 @@ class Rattle {
         double fast,slow,slide,clearance,tuning;
         double prompt,promptChange,quick,quickChange;
         double slidingWork,dragWork,speedExponent,brakeExponent,tilt;
+        double slideDamping,compression,tiltExponent;
     };
-    static constexpr Bed large{6.24,9.61,27.07,1.003,.936,
-        .049,-.028,.451,.043,.978,.074,.696,-.618,-.106};
+    static constexpr Bed large{5.7774,9.2269,27.8221,.9579,.9465,
+        .0581,-.0293,.3365,-.0871,.974,.098,.5141,-.6083,.0047,
+        .3729,.2732,-.1038};
     static constexpr Bed medium{7.04,9.68,25.24,1.010,.952,
-        .043,-.002,.546,-.153,1.506,.095,1.23,-.989,.409};
-    static constexpr Bed beadedNet{6.80,19.70,34.93,1.199,1.025,
-        .015,.070,.01,.795,1.125,.228,.49,-.376,-.245};
+        .043,-.002,.546,-.153,1.506,.095,1.23,-.989,.409,
+        0,0,0};
+    static constexpr Bed beadedNet{6.8341,19.7062,35.5468,1.2011,1.0273,
+        .0064,.0705,.01,.7553,1.1158,.2225,.518,-.3519,-.2926,
+        .2911,.1831,.2066};
     const Bed* bed=nullptr;
     double work=1;
     Scatter fast,slow,sliding;
@@ -183,15 +187,19 @@ public:
             const double deceleration=std::abs(path.entry)*path.exponent/path.steps;
             tension=std::clamp((deceleration-.0009)*1450.,0.,1.);
             const double mobility=std::clamp(1+.42*(restitution-p.restitution)-.5*(resistance-.4),.55,1.45);
-            // Loose seeds keep rolling after the wall stops. The hand
-            // trajectory still ends at the authored duration.
-            fast.setTime(bed->fast*mobility);
-            slow.setTime(bed->slow*mobility);
-            sliding.setTime(bed->slide*mobility);
-            work=std::pow(std::max(.1,speed)/.78,bed->speedExponent+bed->brakeExponent*tension);
-            // A tilted bed slides along the side before the wall stops.
-            // Load scales with stroke length. Sharp stops lift grains free.
-            const double load=travel*speed*resistance/(1+sqr(deceleration/.00018));
+            // At low deceleration the moving bed rubs along the wall. Its
+            // travel increases frictional loss. A sharp stop lifts it free.
+            const double loose=1/(1+sqr(deceleration/.00018));
+            const double sweep=std::clamp(travel*speed,0.,1.)*loose;
+            const double load=sweep*resistance;
+            sliding.setTime(bed->slide*mobility*std::exp(-bed->slideDamping*sweep));
+            // A restrained impact compresses the bed and shortens the path
+            // through neighbouring grains without shortening the hand motion.
+            const double transit=mobility*std::exp(-bed->compression*tension*(1-speed));
+            fast.setTime(bed->fast*transit);
+            slow.setTime(bed->slow*transit);
+            work=std::pow(std::max(.1,speed)/.78,bed->speedExponent+
+                          bed->brakeExponent*tension+bed->tiltExponent*loose);
             slidingLoad=.00011*motion.count()*load*bed->slidingWork;
         }
         trace=MotionTrace{brake,travel,fill,restitution}.encode();
