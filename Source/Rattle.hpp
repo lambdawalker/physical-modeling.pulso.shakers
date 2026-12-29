@@ -52,6 +52,22 @@ class Rattle {
         }
     };
     static constexpr int bands=std::size(centers);
+    // Mean stage times (ms), grain path and energy transfer. A loose
+    // bed rolls after impact. Braking pulls the net against the gourd
+    // but lifts the grains in the two enclosed hide shells.
+    struct Bed {
+        double fast,slow,slide,clearance,tuning;
+        double prompt,promptChange,quick,quickChange;
+        double slidingWork,dragWork,speedExponent,brakeExponent,tilt;
+    };
+    static constexpr Bed large{6.24,9.61,27.07,1.003,.936,
+        .049,-.028,.451,.043,.978,.074,.696,-.618,-.106};
+    static constexpr Bed medium{7.04,9.68,25.24,1.010,.952,
+        .043,-.002,.546,-.153,1.506,.095,1.23,-.989,.409};
+    static constexpr Bed beadedNet{6.80,19.70,34.93,1.199,1.025,
+        .015,.070,.01,.795,1.125,.228,.49,-.376,-.245};
+    const Bed* bed=nullptr;
+    double work=1;
     Scatter fast,slow,sliding;
     bool scatter=false,net=false;
     double tension=0,slidingLoad=0;
@@ -86,10 +102,10 @@ class Rattle {
         // Hard impacts mobilise more of the bed and shorten rolling times.
         // The net spreads motion further until braking draws it tight.
         const double force=std::min(1.,speed/.013);
-        const double tilt=(force-.48)*.98-(rebound?.24:0)-(net?.14*tension:0);
-        const double prompt=net?.025+.08*tension:.09;
-        const double quick=net?.10+.82*tension:force*(.82-.22*tension);
-        const double audible=energy*(.48+.82*force);
+        const double tilt=(force-.48)*.98-(rebound?.24:0)+bed->tilt*tension;
+        const double prompt=bed->prompt+bed->promptChange*tension;
+        const double quick=std::clamp(bed->quick*(net?1.:force)+bed->quickChange*tension,0.,1.);
+        const double audible=energy*(.48+.82*force)*work;
         direct.add(audible*prompt,tilt+.10);
         fast.excite(audible*(1-prompt)*quick,tilt);
         slow.excite(audible*(1-prompt)*(1-quick),tilt-.09);
@@ -127,18 +143,23 @@ public:
             lastPitch=pitch;
             double ratio=std::exp2(pitch/12);
             auto& profile=profiles[model];
+            net=profile.shape==Shape::Net;
+            scatter=net||profile.shape==Shape::Hide;
+            bed=net?&beadedNet:id==9?&large:&medium;
+            if(scatter)ratio*=bed->tuning;
             for(int i=0;i<bands;++i) {
                 tune(modes[i],centers[i]*ratio,(110+.098*centers[i])*ratio);
                 weights[i]=profile.weights[i];
             }
-            net=profile.shape==Shape::Net;
-            scatter=net||profile.shape==Shape::Hide;
             double hz=net?91:profile.shape==Shape::Basket?410:
                       profile.shape==Shape::Tube?930:profile.shape==Shape::Egg?1270:
                       profile.shape==Shape::Cabasa?740:profile.shape==Shape::DoubleTube?1090:
                       profile.shape==Shape::Mini?980:profile.shape==Shape::Beaded?630:
                       id==9?328:486;
             tune(body,hz*ratio,net?5.5:profile.shape==Shape::Tube?47:89);
+            // Body impulses arrive on the fixed grain clock. Match their
+            // energy per second to the sample-rate-scaled noise excitation.
+            if(scatter)body.drive*=std::sqrt(rate/48000.);
         }
         lastGrip=grip;
         if(scatter)retention=float(std::exp(-grip*118*.0005));
@@ -154,7 +175,7 @@ public:
         const double restitution=std::clamp(p.restitution*(.1+2*rebound),0.,.85);
         // The instrument's cavity length and contact friction belong to its
         // shell/material. A performance supplies only the moving-wall path.
-        const double geometry=std::clamp(p.widthMs/60.,.4,2.2);
+        const double geometry=std::clamp(p.widthMs*(scatter?bed->clearance:1.)/60.,.4,2.2);
         const double resistance=std::clamp(friction+(p.shape==Shape::Cabasa?.2:0),0.,1.);
         motion.start(path,fill,restitution,resistance,geometry);
         if(scatter){
@@ -164,13 +185,14 @@ public:
             const double mobility=std::clamp(1+.42*(restitution-p.restitution)-.5*(resistance-.4),.55,1.45);
             // Loose seeds keep rolling after the wall stops. The hand
             // trajectory still ends at the authored duration.
-            fast.setTime((net?6.:5.6)*mobility);
-            slow.setTime((net?19.:10.2)*mobility);
-            sliding.setTime((net?29.:22.)*mobility);
+            fast.setTime(bed->fast*mobility);
+            slow.setTime(bed->slow*mobility);
+            sliding.setTime(bed->slide*mobility);
+            work=std::pow(std::max(.1,speed)/.78,bed->speedExponent+bed->brakeExponent*tension);
             // A tilted bed slides along the side before the wall stops.
             // Load scales with stroke length. Sharp stops lift grains free.
             const double load=travel*speed*resistance/(1+sqr(deceleration/.00018));
-            slidingLoad=.00011*motion.count()*load;
+            slidingLoad=.00011*motion.count()*load*bed->slidingWork;
         }
         trace=MotionTrace{brake,travel,fill,restitution}.encode();
         const double densityFactor=.14+1.72*fill;
@@ -196,7 +218,7 @@ public:
                     // Side friction does work only over actual displacement.
                     // Relative drag between moving grains can persist at rest.
                     const double slide=slidingLoad*std::abs(motion.travel()-before);
-                    sliding.excite(grainEnergy*(slide+.22*dragLoss),-.24);
+                    sliding.excite(grainEnergy*(slide+bed->dragWork*dragLoss),-.24);
                 }
             }
             if(scatter){
