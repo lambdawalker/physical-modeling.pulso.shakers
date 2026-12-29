@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: lambdawalker/physical-modeling.pulso
-          ref: 36c6efccf7eed866edefc696c3009f8a8644daa9
+          ref: cbc68d73b99833432f6153ccd10a6925bd92a49a
           path: .page-tools
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
