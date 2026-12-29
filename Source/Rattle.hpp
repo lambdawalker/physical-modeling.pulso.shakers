@@ -88,7 +88,7 @@ class Rattle {
         const double force=std::min(1.,speed/.013);
         const double tilt=(force-.48)*.98-(rebound?.24:0)-(net?.14*tension:0);
         const double prompt=net?.025+.08*tension:.09;
-        const double quick=net?.10+.82*tension:force*.90;
+        const double quick=net?.10+.82*tension:force*(.82-.22*tension);
         const double audible=energy*(.48+.82*force);
         direct.add(audible*prompt,tilt+.10);
         fast.excite(audible*(1-prompt)*quick,tilt);
@@ -162,9 +162,11 @@ public:
             const double deceleration=std::abs(path.entry)*path.exponent/path.steps;
             tension=std::clamp((deceleration-.0009)*1450.,0.,1.);
             const double mobility=std::clamp(1+.42*(restitution-p.restitution)-.5*(resistance-.4),.55,1.45);
-            fast.setTime((net?6.:3.7)*mobility);
-            slow.setTime((net?17.5:8.4)*mobility);
-            sliding.setTime((net?25.:16.)*mobility);
+            // Loose seeds keep rolling after the wall stops. The hand
+            // trajectory still ends at the authored duration.
+            fast.setTime((net?6.:5.6)*mobility);
+            slow.setTime((net?19.:10.2)*mobility);
+            sliding.setTime((net?29.:22.)*mobility);
             // A tilted bed slides along the side before the wall stops.
             // Load scales with stroke length. Sharp stops lift grains free.
             const double load=travel*speed*resistance/(1+sqr(deceleration/.00018));
